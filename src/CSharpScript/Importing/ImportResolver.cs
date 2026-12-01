@@ -40,8 +40,13 @@ public sealed class ImportResolver
     private void VisitFile(string path, List<ScriptSource> output, List<string> stack)
     {
         var canonical = Path.GetFullPath(path);
-        if (_cache.ContainsKey(canonical))
+        if (_cache.TryGetValue(canonical, out var cached))
         {
+            if (output.All(x => !PathComparer.Equals(x.Path, canonical)))
+            {
+                output.Add(cached);
+            }
+
             return;
         }
 

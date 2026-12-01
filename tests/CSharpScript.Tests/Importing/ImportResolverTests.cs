@@ -91,6 +91,20 @@ public class ImportResolverTests
     }
 
     [Fact]
+    public void ResolveFile_CanResolveSameEntryRepeatedly()
+    {
+        using var temp = new TempDirectory();
+        var entry = temp.Write("main.scs", "class Main { }");
+        var resolver = new ImportResolver();
+
+        var first = resolver.ResolveFile(entry);
+        var second = resolver.ResolveFile(entry);
+
+        Assert.Single(first);
+        Assert.Single(second);
+    }
+
+    [Fact]
     public void ResolveFile_ThrowsWhenEntryMissing()
     {
         using var temp = new TempDirectory();
