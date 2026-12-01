@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using CSharpScript.Compilation;
@@ -8,8 +9,7 @@ namespace CSharpScript;
 public sealed class CompiledScript : IDisposable
 {
     private readonly LoadedScriptAssembly _assembly;
-    private readonly object _gate = new();
-    private readonly Dictionary<string, MethodInfo> _methodCache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, MethodInfo> _methodCache = new(StringComparer.Ordinal);
     private bool _disposed;
 
     internal CompiledScript(LoadedScriptAssembly assembly)
@@ -216,50 +216,48 @@ public sealed class CompiledScript : IDisposable
             ? "*"
             : string.Join(",", argumentTypes.Select(type => type.FullName));
         var key = $"{cachePrefix}:{parameterCount?.ToString() ?? "*"}:{typeKey}";
-        lock (_gate)
+
+        if (_methodCache.TryGetValue(key, out var cached))
         {
-            if (_methodCache.TryGetValue(key, out var cached))
-            {
-                return cached;
-            }
-
-            var matches = type.GetMethods(flags)
-                .Where(method => method.Name == methodName &&
-                                 !method.IsGenericMethodDefinition &&
-                                 method.DeclaringType != typeof(object) &&
-                                 (parameterCount is null || method.GetParameters().Length == parameterCount))
-                .ToArray();
-
-            if (matches.Length == 0)
-            {
-                throw new ScriptInvocationException(
-                    $"类型 {type.FullName} 中未找到公开方法 {methodName}" +
-                    (parameterCount is null ? string.Empty : $"（{parameterCount} 个参数）"));
-            }
-
-            if (matches.Length > 1 && argumentTypes is not null)
-            {
-                var filtered = matches
-                    .Where(method => method.GetParameters()
-                        .Zip(argumentTypes)
-                        .All(pair => pair.First.ParameterType.IsAssignableFrom(pair.Second)))
-                    .ToArray();
-                if (filtered.Length == 1)
-                {
-                    matches = filtered;
-                }
-            }
-
-            if (matches.Length > 1)
-            {
-                var signatures = string.Join(", ", matches.Select(method =>
-                    $"{methodName}({string.Join(", ", method.GetParameters().Select(x => x.ParameterType.Name))})"));
-                throw new ScriptInvocationException($"方法 {type.FullName}.{methodName} 存在多个重载，无法区分: {signatures}");
-            }
-
-            _methodCache[key] = matches[0];
-            return matches[0];
+            return cached;
         }
+
+        var matches = type.GetMethods(flags)
+            .Where(method => method.Name == methodName &&
+                             !method.IsGenericMethodDefinition &&
+                             method.DeclaringType != typeof(object) &&
+                             (parameterCount is null || method.GetParameters().Length == parameterCount))
+            .ToArray();
+
+        if (matches.Length == 0)
+        {
+            throw new ScriptInvocationException(
+                $"类型 {type.FullName} 中未找到公开方法 {methodName}" +
+                (parameterCount is null ? string.Empty : $"（{parameterCount} 个参数）"));
+        }
+
+        if (matches.Length > 1 && argumentTypes is not null)
+        {
+            var filtered = matches
+                .Where(method => method.GetParameters()
+                    .Zip(argumentTypes)
+                    .All(pair => pair.First.ParameterType.IsAssignableFrom(pair.Second)))
+                .ToArray();
+            if (filtered.Length == 1)
+            {
+                matches = filtered;
+            }
+        }
+
+        if (matches.Length > 1)
+        {
+            var signatures = string.Join(", ", matches.Select(method =>
+                $"{methodName}({string.Join(", ", method.GetParameters().Select(x => x.ParameterType.Name))})"));
+            throw new ScriptInvocationException($"方法 {type.FullName}.{methodName} 存在多个重载，无法区分: {signatures}");
+        }
+
+        _methodCache[key] = matches[0];
+        return matches[0];
     }
 
     private static Type[]? GetArgumentTypes(object?[]? args) =>
