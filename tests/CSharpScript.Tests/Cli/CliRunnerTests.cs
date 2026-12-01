@@ -36,7 +36,7 @@ public class CliRunnerTests
         using var error = new StringWriter();
         var script = Path.Combine(RepoPaths.Root, "samples/basic/main.scs");
 
-        var code = await CliRunner.RunAsync([script, "Add", "2", "3"], output, error);
+        var code = await CliRunner.RunAsync([script, "BasicSample.Add", "2", "3"], output, error);
 
         Assert.Equal(0, code);
         Assert.Equal("7", output.ToString().Trim());
@@ -44,10 +44,10 @@ public class CliRunnerTests
     }
 
     [Theory]
-    [InlineData("Generic", "7")]
-    [InlineData("Delegate", "42")]
-    [InlineData("Event", "1")]
-    [InlineData("Async", "42")]
+    [InlineData("Features.Generic", "7")]
+    [InlineData("Features.Delegate", "42")]
+    [InlineData("Features.Event", "1")]
+    [InlineData("Features.Async", "42")]
     public async Task Run_InvokesFeatureSamples(string function, string expected)
     {
         using var output = new StringWriter();
@@ -67,7 +67,7 @@ public class CliRunnerTests
         using var error = new StringWriter();
         var script = Path.Combine(RepoPaths.Root, "samples/instance/main.scs");
 
-        var code = await CliRunner.RunAsync([script, "Run"], output, error);
+        var code = await CliRunner.RunAsync([script, "InstanceSample.Run"], output, error);
 
         Assert.Equal(0, code);
         Assert.Equal("15", output.ToString().Trim());
@@ -80,7 +80,7 @@ public class CliRunnerTests
         using var error = new StringWriter();
         var script = Path.Combine(RepoPaths.Root, "samples/host-variables/main.scs");
 
-        var code = await CliRunner.RunAsync([script, "Run"], output, error);
+        var code = await CliRunner.RunAsync([script, "HostVarsSample.Run"], output, error);
 
         Assert.Equal(0, code);
         Assert.Equal("7", output.ToString().Trim());
@@ -107,7 +107,7 @@ public class CliRunnerTests
         using var error = new StringWriter();
         var script = Path.Combine(RepoPaths.Root, "samples/basic/main.scs");
 
-        var code = await CliRunner.RunAsync([script, "Missing"], output, error);
+        var code = await CliRunner.RunAsync([script, "BasicSample.Missing"], output, error);
 
         Assert.Equal(1, code);
         Assert.Contains("未找到公开方法", error.ToString());

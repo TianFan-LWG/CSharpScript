@@ -14,7 +14,8 @@ public class ScriptEngineTests
         using var engine = new ScriptEngine();
         using var script = await engine.LoadFileAsync(main);
 
-        Assert.Equal(7, script.Invoke<int>("Run", 3));
+        Assert.Equal(7, script.Invoke<int>("App", "Run", 3));
+        Assert.Equal(7, script.Invoke<int>("App.Run", 3));
     }
 
     [Fact]
@@ -29,17 +30,18 @@ public class ScriptEngineTests
             "import \"lib.scs\";\nstatic class App { public static int Get() => Lib.Value; }",
             temp.Path);
 
-        Assert.Equal(42, script.Invoke<int>("Get"));
+        Assert.Equal(42, script.Invoke<int>("App.Get"));
     }
 
     [Fact]
-    public void Invoke_CallsInstanceMethod()
+    public void CreateObject_CallsInstanceMethodOnExplicitObject()
     {
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("counter.scs", "class Counter { private int _value; public int Next() => ++_value; }");
+        var counter = script.CreateObject("Counter");
 
-        Assert.Equal(1, script.Invoke<int>("Next"));
-        Assert.Equal(2, script.Invoke<int>("Next"));
+        Assert.Equal(1, counter.Invoke<int>("Next"));
+        Assert.Equal(2, counter.Invoke<int>("Next"));
     }
 
     [Fact]
@@ -50,18 +52,20 @@ public class ScriptEngineTests
             "async.scs",
             "static class AsyncLib { public static async Task<int> AddAsync(int x) { await Task.Yield(); return x + 1; } }");
 
-        Assert.Equal(42, await script.InvokeAsync<int>("AddAsync", 41));
+        Assert.Equal(42, await script.InvokeAsync<int>("AsyncLib.AddAsync", 41));
     }
 
     [Fact]
-    public void GetFunction_ReturnsStrongTypedDelegate()
+    public void CreateMethod_ReturnsProxyForStaticMethod()
     {
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("math.scs", "static class MathLib { public static int Add(int a, int b) => a + b; }");
 
-        var add = script.GetFunction<int, int, int>("Add");
+        var add = engine.CreateMethod(script, "MathLib.Add");
 
-        Assert.Equal(9, add(4, 5));
+        Assert.Equal("MathLib", add.TypeName);
+        Assert.Equal("Add", add.MethodName);
+        Assert.Equal(9, add.Invoke<int>(4, 5));
     }
 
     [Fact]
@@ -70,7 +74,7 @@ public class ScriptEngineTests
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("boom.scs", "static class Boom { public static void Fail() => throw new InvalidOperationException(\"boom\"); }");
 
-        var exception = Assert.Throws<InvalidOperationException>(() => script.Invoke("Fail"));
+        var exception = Assert.Throws<InvalidOperationException>(() => script.Invoke("Boom.Fail"));
 
         Assert.Equal("boom", exception.Message);
     }
@@ -81,21 +85,30 @@ public class ScriptEngineTests
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("empty.scs", "static class Empty { }");
 
-        var exception = Assert.Throws<ScriptInvocationException>(() => script.Invoke<int>("Missing"));
+        var exception = Assert.Throws<ScriptInvocationException>(() => script.Invoke<int>("Empty.Missing"));
 
         Assert.Contains("Missing", exception.Message);
+    }
+
+    [Fact]
+    public void Invoke_ThrowsWhenQualifiedNameMissingSeparator()
+    {
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("one.scs", "static class One { public static int Value => 1; }");
+
+        Assert.Throws<ScriptInvocationException>(() => script.Invoke<int>("Value"));
     }
 
     [Fact]
     public void Dispose_InvalidatesScripts()
     {
         var engine = new ScriptEngine();
-        var script = engine.LoadSource("one.scs", "static class One { public static int Value => 1; }");
+        var script = engine.LoadSource("one.scs", "static class One { public static int Get() => 1; }");
 
         engine.Dispose();
 
-        Assert.Throws<ObjectDisposedException>(() => script.Invoke<int>("Value"));
-        Assert.Throws<ObjectDisposedException>(() => engine.LoadSource("two.scs", "class Two { }"));
+        Assert.Throws<ObjectDisposedException>(() => script.Invoke<int>("One.Get"));
+        Assert.Throws<ObjectDisposedException>(() => engine.LoadSource("two.scs", "static class Two { }"));
     }
 
     [Fact]
@@ -104,7 +117,7 @@ public class ScriptEngineTests
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("sum.scs", "static class Sum { public static int One(int x) => x + 1; }");
 
-        Parallel.For(0, 200, i => Assert.Equal(i + 1, script.Invoke<int>("One", i)));
+        Parallel.For(0, 200, i => Assert.Equal(i + 1, script.Invoke<int>("Sum.One", i)));
     }
 
     [Fact]
@@ -120,7 +133,7 @@ public class ScriptEngineTests
         using var engine = new ScriptEngine(options);
         using var script = engine.LoadFile(entry);
 
-        Assert.Equal("ScriptEngineTests", script.Invoke<string>("Get"));
+        Assert.Equal("ScriptEngineTests", script.Invoke<string>("App.Get"));
     }
 
     [Fact]

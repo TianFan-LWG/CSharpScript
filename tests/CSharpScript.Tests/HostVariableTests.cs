@@ -9,14 +9,14 @@ public class HostVariableTests
     {
         using var engine = new ScriptEngine();
         using var script = engine.LoadFile(Path.Combine(RepoPaths.Root, "samples/instance/main.scs"));
-        var counter = script.GetInstance("Counter");
+        var counter = script.CreateObject("Counter");
 
-        script.SetMember(counter, "_value", 10);
-        script.SetMember(counter, "StepSize", 5);
+        counter.Set("_value", 10);
+        counter.Set("StepSize", 5);
 
-        Assert.Equal(10, script.GetMember<int>(counter, "Value"));
-        Assert.Equal(15, script.Invoke<int>("Next"));
-        Assert.Equal(15, script.GetMember<int>(counter, "_value"));
+        Assert.Equal(10, counter.Get<int>("Value"));
+        Assert.Equal(15, counter.Invoke<int>("Next"));
+        Assert.Equal(15, counter.Get<int>("_value"));
     }
 
     [Fact]
@@ -24,10 +24,10 @@ public class HostVariableTests
     {
         using var engine = new ScriptEngine();
         using var script = engine.LoadFile(Path.Combine(RepoPaths.Root, "samples/instance/main.scs"));
-        var counter = script.GetInstance("Counter");
+        var counter = script.CreateObject("Counter");
 
-        Assert.Throws<ScriptInvocationException>(() => script.SetMember(counter, "Value", 1));
-        Assert.Throws<ScriptInvocationException>(() => script.GetMember(counter, "Missing"));
+        Assert.Throws<ScriptInvocationException>(() => counter.Set("Value", 1));
+        Assert.Throws<ScriptInvocationException>(() => counter.Get("Missing"));
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class HostVariableTests
             "read.scs",
             "static class Reader { public static int Read() => HostVars.Get<int>(\"seed\"); }");
 
-        Assert.Equal(10, script.Invoke<int>("Read"));
+        Assert.Equal(10, script.Invoke<int>("Reader.Read"));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class HostVariableTests
             "write.scs",
             "static class Writer { public static void Write() => HostVars.Set(\"result\", 42); }");
 
-        script.Invoke("Write");
+        script.Invoke("Writer.Write");
 
         Assert.Equal(42, engine.GetHostVariable<int>("result"));
     }
@@ -66,9 +66,9 @@ public class HostVariableTests
             "read.scs",
             "static class Reader { public static int Read() => HostVars.Get<int>(\"seed\"); }");
 
-        Assert.Equal(1, script.Invoke<int>("Read"));
+        Assert.Equal(1, script.Invoke<int>("Reader.Read"));
         engine.SetHostVariable("seed", 100);
-        Assert.Equal(100, script.Invoke<int>("Read"));
+        Assert.Equal(100, script.Invoke<int>("Reader.Read"));
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class HostVariableTests
             "mutate.scs",
             "static class Mutator { public static int Bump() { var s = HostVars.Get<CSharpScript.Tests.HostState>(\"state\"); s.Increment(); s.Value += 1; return s.Value; } }");
 
-        var result = script.Invoke<int>("Bump");
+        var result = script.Invoke<int>("Mutator.Bump");
 
         Assert.Equal(3, result);
         Assert.Equal(3, state.Value);
@@ -100,7 +100,7 @@ public class HostVariableTests
             "static class Arg { public static int Bump(CSharpScript.Tests.HostState s) { s.Increment(); return s.Value; } }");
         var state = new HostState();
 
-        var result = script.Invoke<int>("Bump", state);
+        var result = script.Invoke<int>("Arg.Bump", state);
 
         Assert.Equal(1, result);
         Assert.Equal(1, state.Value);
@@ -119,8 +119,8 @@ public class HostVariableTests
         using var first = firstEngine.LoadSource("a.scs", source);
         using var second = secondEngine.LoadSource("b.scs", source);
 
-        Assert.Equal(1, first.Invoke<int>("Read"));
-        Assert.Equal(2, second.Invoke<int>("Read"));
+        Assert.Equal(1, first.Invoke<int>("Reader.Read"));
+        Assert.Equal(2, second.Invoke<int>("Reader.Read"));
     }
 
     [Fact]
@@ -131,6 +131,6 @@ public class HostVariableTests
             "missing.scs",
             "static class Reader { public static int Read() => HostVars.Get<int>(\"missing\"); }");
 
-        Assert.Throws<KeyNotFoundException>(() => script.Invoke<int>("Read"));
+        Assert.Throws<KeyNotFoundException>(() => script.Invoke<int>("Reader.Read"));
     }
 }

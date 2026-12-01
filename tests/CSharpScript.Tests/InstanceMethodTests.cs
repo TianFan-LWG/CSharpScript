@@ -5,14 +5,15 @@ namespace CSharpScript.Tests;
 public class InstanceMethodTests
 {
     [Fact]
-    public void Invoke_ReusesCachedInstanceAcrossCalls()
+    public void ScriptObject_KeepsStateAcrossCalls()
     {
         using var engine = new ScriptEngine();
         using var script = LoadCounter(engine);
+        var counter = script.CreateObject("Counter");
 
-        Assert.Equal(1, script.Invoke<int>("Next"));
-        Assert.Equal(2, script.Invoke<int>("Next"));
-        Assert.Equal(7, script.Invoke<int>("Add", 5));
+        Assert.Equal(1, counter.Invoke<int>("Next"));
+        Assert.Equal(2, counter.Invoke<int>("Next"));
+        Assert.Equal(7, counter.Invoke<int>("Add", 5));
     }
 
     [Fact]
@@ -29,55 +30,53 @@ public class InstanceMethodTests
     }
 
     [Fact]
-    public void Host_CanUseParameterizedConstructorAndRewrittenPrivateMembers()
+    public void ScriptObject_CanUseParameterizedConstructorAndRewrittenPrivateMembers()
     {
         using var engine = new ScriptEngine();
         using var script = LoadCounter(engine);
-        var type = script.Assembly.GetType("Counter")!;
-        var counter = Activator.CreateInstance(type, [10])!;
+        var counter = script.CreateObject("Counter", 10);
 
-        var advance = type.GetMethod("Advance", BindingFlags.Public | BindingFlags.Instance);
-        Assert.NotNull(advance);
-        advance.Invoke(counter, [5]);
+        Assert.Equal(10, counter.Get<int>("Value"));
+        counter.Invoke("Add", 5);
 
-        Assert.Equal(15, type.GetProperty("Value")!.GetValue(counter));
+        Assert.Equal(15, counter.Get<int>("_value"));
     }
 
     [Fact]
-    public void Host_CanAccessRewrittenPrivateField()
+    public void ScriptObject_CanReadAndWriteMembers()
     {
         using var engine = new ScriptEngine();
         using var script = LoadCounter(engine);
-        var type = script.Assembly.GetType("Counter")!;
-        var counter = Activator.CreateInstance(type)!;
-        var field = type.GetField("_value", BindingFlags.Public | BindingFlags.Instance);
+        var counter = script.CreateObject("Counter");
 
-        Assert.NotNull(field);
-        field.SetValue(counter, 9);
+        counter.Set("_value", 9);
+        counter.Set("StepSize", 3);
 
-        Assert.Equal(9, type.GetProperty("Value")!.GetValue(counter));
+        Assert.Equal(9, counter.Get<int>("Value"));
+        Assert.Equal(12, counter.Invoke<int>("Next"));
     }
 
     [Fact]
-    public void GetFunction_BindsToInstanceMethod()
+    public void SeparateObjectsHaveIndependentState()
     {
         using var engine = new ScriptEngine();
         using var script = LoadCounter(engine);
-        var add = script.GetFunction<int, int>("Add");
-
-        Assert.Equal(7, add(7));
-        Assert.Equal(8, script.Invoke<int>("Next"));
-    }
-
-    [Fact]
-    public void SeparateScriptsHaveIndependentInstances()
-    {
-        using var engine = new ScriptEngine();
-        using var first = LoadCounter(engine);
-        using var second = LoadCounter(engine);
+        var first = script.CreateObject("Counter");
+        var second = script.CreateObject("Counter");
 
         Assert.Equal(1, first.Invoke<int>("Next"));
         Assert.Equal(1, second.Invoke<int>("Next"));
+    }
+
+    [Fact]
+    public void ScriptObject_CallsInstanceMethodWithExplicitObjectOnly()
+    {
+        using var engine = new ScriptEngine();
+        using var script = LoadCounter(engine);
+        var counter = script.CreateObject("Counter");
+
+        Assert.Throws<Exceptions.ScriptInvocationException>(() => script.Invoke<int>("Next"));
+        Assert.Equal(1, script.Invoke<int>(counter.Instance, "Next"));
     }
 
     private static CompiledScript LoadCounter(ScriptEngine engine) =>

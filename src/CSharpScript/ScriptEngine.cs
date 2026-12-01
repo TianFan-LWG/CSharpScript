@@ -67,6 +67,41 @@ public sealed class ScriptEngine : IDisposable
         CancellationToken cancellationToken = default) =>
         Task.Run(() => LoadSource(name, source, baseDirectory), cancellationToken);
 
+    public ScriptMethod CreateMethod(CompiledScript script, string typeName, string methodName, int? parameterCount = null)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(script);
+        return script.CreateMethod(typeName, methodName, parameterCount);
+    }
+
+    public ScriptMethod CreateMethod(CompiledScript script, string qualifiedName, int? parameterCount = null)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(script);
+        return script.CreateMethod(qualifiedName, parameterCount);
+    }
+
+    public ScriptMethod CreateMethod(CompiledScript script, string typeName, string methodName, Type[] parameterTypes)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(script);
+        return script.CreateMethod(typeName, methodName, parameterTypes);
+    }
+
+    public ScriptMethod CreateMethod(CompiledScript script, string qualifiedName, Type[] parameterTypes)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(script);
+        return script.CreateMethod(qualifiedName, parameterTypes);
+    }
+
+    public ScriptObject CreateObject(CompiledScript script, string typeName, params object?[]? args)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(script);
+        return script.CreateObject(typeName, args);
+    }
+
     public void Dispose()
     {
         lock (_gate)
