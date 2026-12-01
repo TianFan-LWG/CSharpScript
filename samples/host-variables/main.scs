@@ -1,0 +1,8 @@
+static class HostVarsSample
+{
+    public static int Run()
+    {
+        HostVars.Set("fromScript", 7);
+        return HostVars.Get<int>("fromScript");
+    }
+}

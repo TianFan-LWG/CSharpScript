@@ -69,6 +69,49 @@ public sealed class CompiledScript : IDisposable
         }
     }
 
+    public object GetInstance(string typeName)
+    {
+        ThrowIfDisposed();
+        var type = _assembly.Assembly.GetType(typeName)
+            ?? throw new ScriptInvocationException($"脚本中未找到类型 {typeName}");
+        return GetInstance(type);
+    }
+
+    public object? GetMember(object instance, string name)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(instance);
+        var member = FindMember(instance.GetType(), name, writable: false);
+        return member switch
+        {
+            FieldInfo field => field.GetValue(instance),
+            PropertyInfo property => property.GetValue(instance),
+            _ => null
+        };
+    }
+
+    public T GetMember<T>(object instance, string name)
+    {
+        var value = GetMember(instance, name);
+        return value is null ? default! : (T)value;
+    }
+
+    public void SetMember(object instance, string name, object? value)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(instance);
+        var member = FindMember(instance.GetType(), name, writable: true);
+        switch (member)
+        {
+            case FieldInfo field:
+                field.SetValue(instance, value);
+                break;
+            case PropertyInfo property:
+                property.SetValue(instance, value);
+                break;
+        }
+    }
+
     public Func<TResult> GetFunction<TResult>(string name) =>
         CreateDelegate<Func<TResult>>(name, [], () => () => Invoke<TResult>(name));
 
@@ -113,6 +156,26 @@ public sealed class CompiledScript : IDisposable
         }
 
         return fallback();
+    }
+
+    private static MemberInfo FindMember(Type type, string name, bool writable)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy;
+        var member = type.GetMember(name, MemberTypes.Field | MemberTypes.Property, flags).FirstOrDefault()
+            ?? throw new ScriptInvocationException($"类型 {type.FullName} 中未找到成员 {name}");
+
+        if (writable && member is FieldInfo { IsInitOnly: true })
+        {
+            throw new ScriptInvocationException($"成员 {name} 是只读字段");
+        }
+
+        if (writable && member is PropertyInfo { CanWrite: false })
+        {
+            throw new ScriptInvocationException($"成员 {name} 没有 setter");
+        }
+
+        return member;
     }
 
     private MethodInfo FindMethod(string name, int arity)

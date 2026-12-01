@@ -11,18 +11,36 @@ public sealed class ScriptEngine : IDisposable
     private readonly List<CompiledScript> _scripts = [];
     private readonly ImportResolver _resolver;
     private readonly ScriptCompiler _compiler;
+    private readonly string _bridgeId = Guid.NewGuid().ToString("N");
     private bool _disposed;
 
     public ScriptEngine(ScriptEngineOptions? options = null)
     {
         options ??= new ScriptEngineOptions();
         _resolver = new ImportResolver(options.SearchPaths);
+        HostVariableStore.Initialize(_bridgeId, options.HostVariables);
 
         var references = options.ExtraReferences
             .Concat(options.ExtraAssemblies.Select(assembly =>
                 MetadataReference.CreateFromFile(assembly.Location)));
-        _compiler = new ScriptCompiler(references);
+        _compiler = new ScriptCompiler(references, _bridgeId);
     }
+
+    public T GetHostVariable<T>(string name)
+    {
+        ThrowIfDisposed();
+        return HostVariableStore.Get<T>(_bridgeId, name);
+    }
+
+    public object? GetHostVariable(string name) => GetHostVariable<object?>(name);
+
+    public void SetHostVariable<T>(string name, T value)
+    {
+        ThrowIfDisposed();
+        HostVariableStore.Set(_bridgeId, name, value);
+    }
+
+    public void SetHostVariable(string name, object? value) => SetHostVariable<object?>(name, value);
 
     public CompiledScript LoadFile(string path)
     {
@@ -65,8 +83,11 @@ public sealed class ScriptEngine : IDisposable
             }
 
             _scripts.Clear();
+            HostVariableStore.Remove(_bridgeId);
         }
     }
+
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 
     private CompiledScript Compile(IReadOnlyList<ScriptSource> sources, string name)
     {

@@ -21,10 +21,12 @@ public sealed class ScriptCompiler
         """;
 
     private readonly IReadOnlyList<MetadataReference> _references;
+    private readonly string? _hostVariablesId;
 
-    public ScriptCompiler(IEnumerable<MetadataReference>? extraReferences = null)
+    public ScriptCompiler(IEnumerable<MetadataReference>? extraReferences = null, string? hostVariablesId = null)
     {
         _references = [.. GetDefaultReferences().Concat(extraReferences ?? [])];
+        _hostVariablesId = hostVariablesId;
     }
 
     public LoadedScriptAssembly Compile(IEnumerable<ScriptSource> sources, string assemblyName = "CSharpScript.Dynamic")
@@ -39,10 +41,21 @@ public sealed class ScriptCompiler
 
         var parseOptions = new CSharpParseOptions(LanguageVersion.Preview);
         var rewriter = new PublicSyntaxRewriter();
-        var trees = new[]
-            {
-                CSharpSyntaxTree.ParseText(GlobalUsings, parseOptions, path: "CSharpScript.GlobalUsings.cs", encoding: Encoding.UTF8)
-            }
+        var generatedTrees = new List<SyntaxTree>
+        {
+            CSharpSyntaxTree.ParseText(GlobalUsings, parseOptions, path: "CSharpScript.GlobalUsings.cs", encoding: Encoding.UTF8)
+        };
+
+        if (_hostVariablesId is not null)
+        {
+            generatedTrees.Add(CSharpSyntaxTree.ParseText(
+                BuildHostBridge(_hostVariablesId),
+                parseOptions,
+                path: "CSharpScript.HostVars.cs",
+                encoding: Encoding.UTF8));
+        }
+
+        var trees = generatedTrees
             .Concat(sourceList.Select(source => CSharpSyntaxTree.ParseText(
                 rewriter.Visit(CSharpSyntaxTree.ParseText(source.Text, parseOptions, path: source.Path).GetRoot())!.ToFullString(),
                 parseOptions,
@@ -75,6 +88,21 @@ public sealed class ScriptCompiler
 
         return LoadedScriptAssembly.Load(image.ToArray(), symbols.ToArray(), assemblyName);
     }
+
+    private static string BuildHostBridge(string id) => $$"""
+        static class HostVars
+        {
+            private const string Id = "{{id}}";
+
+            public static object? Get(string name) => global::CSharpScript.HostVariableStore.Get<object?>(Id, name);
+
+            public static T Get<T>(string name) => global::CSharpScript.HostVariableStore.Get<T>(Id, name);
+
+            public static void Set(string name, object? value) => global::CSharpScript.HostVariableStore.Set<object?>(Id, name, value);
+
+            public static void Set<T>(string name, T value) => global::CSharpScript.HostVariableStore.Set<T>(Id, name, value);
+        }
+        """;
 
     private static IEnumerable<MetadataReference> GetDefaultReferences()
     {

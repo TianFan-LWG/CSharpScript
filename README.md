@@ -87,7 +87,8 @@ class Counter
     public Counter(int start) { _value = start; }
     private int Advance(int step) => _value += step;
     public int Value => _value;
-    public int Next() => Advance(1);
+    public int StepSize { get; set; } = 1;
+    public int Next() => Advance(StepSize);
     public int Add(int step) => Advance(step);
 }
 ```
@@ -115,6 +116,58 @@ add(3);
 
 引擎按脚本句柄缓存自动创建的实例，多次调用共享状态；不同脚本句柄之间的实例互相独立。带参数的构造函数可由宿主通过 `Activator.CreateInstance(type, args)` 直接调用。
 
+### 宿主读写脚本实例的成员变量
+
+`CompiledScript` 提供 `GetInstance` / `GetMember` / `SetMember`，无需手写反射代码。脚本中所有声明编译后均为公开，因此原 `private` 字段也能被读写：
+
+```csharp
+var counter = script.GetInstance("Counter");   // 取引擎缓存的实例
+
+script.SetMember(counter, "_value", 10);       // 写私有字段
+script.SetMember(counter, "StepSize", 5);      // 写可设置属性
+int current = script.GetMember<int>(counter, "Value");   // 读属性，10
+int next = script.Invoke<int>("Next");         // 15，脚本读取了宿主写入的状态
+```
+
+只读属性或只读字段写入会抛出 `ScriptInvocationException`。也可通过 `script.Assembly.GetType("Counter")` 配合 `Activator.CreateInstance` 自己管理实例。
+
+### 脚本读写主程序变量
+
+#### 方式一：变量桥 `HostVars`
+
+宿主在 `ScriptEngineOptions.HostVariables` 中放入初始值，脚本通过编译器自动注入的 `HostVars` 类按名称读写：
+
+```csharp
+var options = new ScriptEngineOptions();
+options.HostVariables["seed"] = 10;
+using var engine = new ScriptEngine(options);
+using var script = engine.LoadSource("s.scs",
+    "static class S { public static int Read() => HostVars.Get<int>(\"seed\"); " +
+    "public static void Write() => HostVars.Set(\"result\", 42); }");
+
+int seed = script.Invoke<int>("Read");   // 10
+script.Invoke("Write");
+int result = engine.GetHostVariable<int>("result");   // 42
+engine.SetHostVariable("seed", 100);     // 宿主后续更新，脚本再次读取得到 100
+```
+
+`HostVars.Get<T>(name)` / `HostVars.Set(name, value)` 与非泛型重载均可使用；读取不存在的变量抛出 `KeyNotFoundException`。变量存储按 `ScriptEngine` 实例隔离，引擎释放后自动清理。`HostVars` 是保留类型名，脚本中不要重复定义。
+
+#### 方式二：传入宿主对象
+
+脚本和宿主共享同一个 CLR 对象，脚本可直接修改其字段、属性和调用方法。需要把宿主程序集加入引用：
+
+```csharp
+options.ExtraAssemblies.Add(typeof(HostState).Assembly);
+options.HostVariables["state"] = new HostState();
+
+using var script = engine.LoadSource("s.scs",
+    "static class S { public static void Bump(CSharpScript.Tests.HostState s) => s.Increment(); }");
+script.Invoke("Bump", options.HostVariables["state"]);
+```
+
+这种方式不需要 `HostVars`，适合传递复杂对象；变量桥适合按名称共享少量值。
+
 ### 命令行调用
 
 ```bash
@@ -123,6 +176,9 @@ dotnet run --project src/CSharpScript.Cli -- samples/basic/main.scs Add 2 3
 
 dotnet run --project src/CSharpScript.Cli -- samples/instance/main.scs Run
 # 输出: 15
+
+dotnet run --project src/CSharpScript.Cli -- samples/host-variables/main.scs Run
+# 输出: 7
 ```
 
 参数会自动尝试转换为 `int`、`long`、`double`、`bool`，否则按字符串传入。命令格式为：
@@ -135,9 +191,10 @@ CSharpScript.Cli <脚本.scs> <函数名> [参数...]
 
 | 类型 | 说明 |
 | --- | --- |
-| `ScriptEngine` | 加载脚本与管理程序集生命周期，实现 `IDisposable` |
-| `ScriptEngineOptions` | 配置搜索路径、附加程序集与 `MetadataReference` |
-| `CompiledScript` | 脚本句柄，提供 `Invoke`、`InvokeAsync`、`GetFunction` |
+| `ScriptEngine` | 加载脚本与管理程序集生命周期，实现 `IDisposable`；`GetHostVariable` / `SetHostVariable` 读写主程序变量 |
+| `ScriptEngineOptions` | 配置搜索路径、附加程序集、`MetadataReference` 与初始 `HostVariables` |
+| `CompiledScript` | 脚本句柄，提供 `Invoke`、`InvokeAsync`、`GetFunction`、`GetInstance`、`GetMember`、`SetMember` |
+| `HostVars`（脚本内自动注入） | 脚本按名称读写主程序变量：`Get<T>` / `Set` |
 | `ScriptCompilationException` | 编译失败，携带 Roslyn 诊断列表 |
 | `ScriptImportException` | 导入路径不存在或循环导入 |
 | `ScriptInvocationException` | 函数不存在或调用失败 |
@@ -151,7 +208,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，61 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，71 个测试全部通过。
 
 ## 限制
 

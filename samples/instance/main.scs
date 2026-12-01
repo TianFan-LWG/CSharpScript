@@ -15,7 +15,9 @@ class Counter
 
     public int Value => _value;
 
-    public int Next() => Advance(1);
+    public int StepSize { get; set; } = 1;
+
+    public int Next() => Advance(StepSize);
 
     public int Add(int step) => Advance(step);
 }
