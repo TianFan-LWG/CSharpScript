@@ -124,34 +124,56 @@ script.Invoke(counter.Instance, "Add", 1);
 
 #### 方式一：变量桥 `HostVars`
 
-宿主在 `ScriptEngineOptions.HostVariables` 中放入初始值，脚本通过编译器自动注入的 `HostVars` 类按名称读写：
+宿主在 `ScriptEngineOptions.HostVariables` 中放入初始值，脚本通过编译器自动注入的 `HostVars` 类按名称读写。
+
+脚本 `host-vars.scs`：
+
+```csharp
+static class S
+{
+    public static int Read() => HostVars.Get<int>("seed");
+    public static void Write() => HostVars.Set("result", 42);
+}
+```
+
+主程序：
 
 ```csharp
 var options = new ScriptEngineOptions();
 options.HostVariables["seed"] = 10;
 using var engine = new ScriptEngine(options);
-using var script = engine.LoadSource("s.scs",
-    "static class S { public static int Read() => HostVars.Get<int>(\"seed\"); " +
-    "public static void Write() => HostVars.Set(\"result\", 42); }");
+using var script = engine.LoadFile("host-vars.scs");
 
 int seed = script.Invoke<int>("S.Read");   // 10
 script.Invoke("S.Write");
 int result = engine.GetHostVariable<int>("result");   // 42
-engine.SetHostVariable("seed", 100);     // 宿主后续更新，脚本再次读取得到 100
+engine.SetHostVariable("seed", 100);       // 宿主后续更新，脚本再次读取得到 100
 ```
 
 `HostVars.Get<T>(name)` / `HostVars.Set(name, value)` 与非泛型重载均可使用；读取不存在的变量抛出 `KeyNotFoundException`。变量存储按 `ScriptEngine` 实例隔离，引擎释放后自动清理。`HostVars` 是保留类型名，脚本中不要重复定义。
 
 #### 方式二：传入宿主对象
 
-脚本和宿主共享同一个 CLR 对象，脚本可直接修改其字段、属性和调用方法。需要把宿主程序集加入引用：
+脚本和宿主共享同一个 CLR 对象，脚本可直接修改其字段、属性和调用方法。需要把宿主程序集加入引用。以下示例假设 `HostState` 位于宿主程序的 `MyApp` 命名空间。
+
+脚本 `host-object.scs`：
 
 ```csharp
-options.ExtraAssemblies.Add(typeof(HostState).Assembly);
-options.HostVariables["state"] = new HostState();
+static class S
+{
+    public static void Bump(MyApp.HostState state) => state.Increment();
+}
+```
 
-using var script = engine.LoadSource("s.scs",
-    "static class S { public static void Bump(CSharpScript.Tests.HostState s) => s.Increment(); }");
+主程序：
+
+```csharp
+var options = new ScriptEngineOptions();
+options.ExtraAssemblies.Add(typeof(MyApp.HostState).Assembly);
+options.HostVariables["state"] = new MyApp.HostState();
+
+using var engine = new ScriptEngine(options);
+using var script = engine.LoadFile("host-object.scs");
 script.Invoke("S.Bump", options.HostVariables["state"]!);
 ```
 
