@@ -8,7 +8,7 @@
 - 脚本与宿主之间传递的是普通 CLR 对象，无需类型转换层。
 - 脚本内所有声明自动公开，包括 `private` 成员，宿主可直接调用。
 - 新增 `import` 指令导入脚本文件；引用 C# 命名空间仍用 `using`。
-- 提供简洁宿主 API，可调用脚本函数、获取强类型委托。
+- 提供显式静态/实例调用 API 和 `ScriptMethod` / `ScriptObject` 代理，方法归属明确，不会误匹配同名方法。
 - 编译后的程序集由可卸载的 `AssemblyLoadContext` 加载。
 
 ## 目录结构
@@ -49,7 +49,9 @@ static class BasicSample
 
 编译器默认注入以下全局 using：`System`、`System.Collections.Generic`、`System.IO`、`System.Linq`、`System.Net.Http`、`System.Threading`、`System.Threading.Tasks`。
 
-### 从 C# 调用
+### 从 C# 调用静态方法
+
+静态方法必须显式指定所属类，提供两种写法：
 
 ```csharp
 using CSharpScript;
@@ -57,79 +59,66 @@ using CSharpScript;
 using var engine = new ScriptEngine();
 using var script = await engine.LoadFileAsync("samples/basic/main.scs");
 
-int result = script.Invoke<int>("Add", 2, 3);          // 7
-Func<int, int, int> add = script.GetFunction<int, int, int>("Add");
-int typedResult = add(2, 3);                          // 7
+int result = script.Invoke<int>("BasicSample", "Add", 2, 3);   // 类名 + 方法名
+int same = script.Invoke<int>("BasicSample.Add", 2, 3);        // 点分隔类名.方法名
 ```
 
-也可加载内存源码：
+也支持命名空间限定名，例如 `Invoke<int>("My.Space.Calc", "Add", 1, 2)`。异步脚本方法使用 `InvokeAsync<T>`：
 
 ```csharp
-using var script = await engine.LoadSourceAsync("inline.scs", "static class Lib { public static int Twice(int x) => x * 2; }");
-Console.WriteLine(script.Invoke<int>("Twice", 21));
+int value = await script.InvokeAsync<int>("AsyncLib.ComputeAsync", 42);
 ```
 
-异步脚本函数使用 `InvokeAsync<T>`：
+> 注意：若唯一参数是 `string`，C# 重载解析会优先匹配 `Invoke(类名, 方法名, 参数)`。此时建议使用 `ScriptMethod` 代理，或显式传入参数数组 `new object?[] { "x" }`。
+
+### ScriptMethod：静态方法代理
+
+`CreateMethod` 明确查找某个类的静态方法并返回代理，之后主程序直接调用 `Invoke`：
 
 ```csharp
-int value = await script.InvokeAsync<int>("ComputeAsync", 42);
+var add = script.CreateMethod("BasicSample.Add");
+// 或 engine.CreateMethod(script, "BasicSample", "Add")
+int result = add.Invoke<int>(2, 3);
+
+// 同名方法分属不同类时互不影响
+var first = script.CreateMethod("Alpha", "Run");
+var second = script.CreateMethod("Beta", "Run");
 ```
 
-### 调用脚本类实例
-
-示例脚本 `samples/instance/main.scs` 定义了带状态的 `Counter` 类：
+重载方法可按参数类型创建代理：
 
 ```csharp
-class Counter
-{
-    private int _value;
-    public Counter() { }
-    public Counter(int start) { _value = start; }
-    private int Advance(int step) => _value += step;
-    public int Value => _value;
-    public int StepSize { get; set; } = 1;
-    public int Next() => Advance(StepSize);
-    public int Add(int step) => Advance(step);
-}
+var runInt = script.CreateMethod("Ops.Run", [typeof(int)]);
+var runText = engine.CreateMethod(script, "Ops", "Run", [typeof(string)]);
 ```
 
-脚本中所有声明编译后都是公开的，宿主可以直接创建实例、调用实例方法、甚至访问原本写成 `private` 的字段和方法：
+### 调用脚本类实例与 ScriptObject
+
+实例方法不再自动创建实例。用 `CreateObject` 显式创建 `ScriptObject` 代理：
 
 ```csharp
-using var engine = new ScriptEngine();
 using var script = await engine.LoadFileAsync("samples/instance/main.scs");
 
-// 方式一：由引擎自动创建并缓存实例，按函数名调用
-script.Invoke<int>("Next");       // 1
-script.Invoke<int>("Add", 4);     // 5
-
-// 方式二：宿主直接创建脚本类实例
-var type = script.Assembly.GetType("Counter")!;
-var counter = Activator.CreateInstance(type, 10)!;
-type.GetMethod("Add")!.Invoke(counter, new object[] { 5 });
-var value = type.GetProperty("Value")!.GetValue(counter);   // 15
-
-// 方式三：强类型委托绑定实例方法
-var add = script.GetFunction<int, int>("Add");
-add(3);
+var counter = script.CreateObject("Counter", 10);   // 调用带参构造
+counter.Invoke("Add", 5);
+int value = counter.Get<int>("Value");              // 15
 ```
 
-引擎按脚本句柄缓存自动创建的实例，多次调用共享状态；不同脚本句柄之间的实例互相独立。带参数的构造函数可由宿主通过 `Activator.CreateInstance(type, args)` 直接调用。
-
-### 宿主读写脚本实例的成员变量
-
-`CompiledScript` 提供 `GetInstance` / `GetMember` / `SetMember`，无需手写反射代码。脚本中所有声明编译后均为公开，因此原 `private` 字段也能被读写：
+`ScriptObject` 同时封装成员读写，脚本中所有声明编译后都是公开的，原 `private` 字段/方法也可访问：
 
 ```csharp
-var counter = script.GetInstance("Counter");   // 取引擎缓存的实例
-
-script.SetMember(counter, "_value", 10);       // 写私有字段
-script.SetMember(counter, "StepSize", 5);      // 写可设置属性
-int current = script.GetMember<int>(counter, "Value");   // 读属性，10
-int next = script.Invoke<int>("Next");         // 15，脚本读取了宿主写入的状态
+counter.Set("_value", 100);                 // 写私有字段
+counter.Set("StepSize", 3);                 // 写可设置属性
+int next = counter.Invoke<int>("Next");     // 103
 ```
 
-只读属性或只读字段写入会抛出 `ScriptInvocationException`。也可通过 `script.Assembly.GetType("Counter")` 配合 `Activator.CreateInstance` 自己管理实例。
+也可以把已有实例传给底层重载：
+
+```csharp
+script.Invoke(counter.Instance, "Add", 1);
+```
+
+只读属性或只读字段写入会抛出 `ScriptInvocationException`。不同 `ScriptObject` 持有独立实例，状态互不共享。
 
 ### 脚本读写主程序变量
 
@@ -145,8 +134,8 @@ using var script = engine.LoadSource("s.scs",
     "static class S { public static int Read() => HostVars.Get<int>(\"seed\"); " +
     "public static void Write() => HostVars.Set(\"result\", 42); }");
 
-int seed = script.Invoke<int>("Read");   // 10
-script.Invoke("Write");
+int seed = script.Invoke<int>("S.Read");   // 10
+script.Invoke("S.Write");
 int result = engine.GetHostVariable<int>("result");   // 42
 engine.SetHostVariable("seed", 100);     // 宿主后续更新，脚本再次读取得到 100
 ```
@@ -163,7 +152,7 @@ options.HostVariables["state"] = new HostState();
 
 using var script = engine.LoadSource("s.scs",
     "static class S { public static void Bump(CSharpScript.Tests.HostState s) => s.Increment(); }");
-script.Invoke("Bump", options.HostVariables["state"]);
+script.Invoke("S.Bump", options.HostVariables["state"]!);
 ```
 
 这种方式不需要 `HostVars`，适合传递复杂对象；变量桥适合按名称共享少量值。
@@ -171,21 +160,23 @@ script.Invoke("Bump", options.HostVariables["state"]);
 ### 命令行调用
 
 ```bash
-dotnet run --project src/CSharpScript.Cli -- samples/basic/main.scs Add 2 3
+dotnet run --project src/CSharpScript.Cli -- samples/basic/main.scs BasicSample.Add 2 3
 # 输出: 7
 
-dotnet run --project src/CSharpScript.Cli -- samples/instance/main.scs Run
+dotnet run --project src/CSharpScript.Cli -- samples/instance/main.scs InstanceSample.Run
 # 输出: 15
 
-dotnet run --project src/CSharpScript.Cli -- samples/host-variables/main.scs Run
+dotnet run --project src/CSharpScript.Cli -- samples/host-variables/main.scs HostVarsSample.Run
 # 输出: 7
 ```
 
 参数会自动尝试转换为 `int`、`long`、`double`、`bool`，否则按字符串传入。命令格式为：
 
 ```text
-CSharpScript.Cli <脚本.scs> <函数名> [参数...]
+CSharpScript.Cli <脚本.scs> <类名.方法名> [参数...]
 ```
+
+CLI 按点分隔全名调用静态方法，类名必须显式写出。
 
 ## 主要 API
 
@@ -193,13 +184,15 @@ CSharpScript.Cli <脚本.scs> <函数名> [参数...]
 | --- | --- |
 | `ScriptEngine` | 加载脚本与管理程序集生命周期，实现 `IDisposable`；`GetHostVariable` / `SetHostVariable` 读写主程序变量 |
 | `ScriptEngineOptions` | 配置搜索路径、附加程序集、`MetadataReference` 与初始 `HostVariables` |
-| `CompiledScript` | 脚本句柄，提供 `Invoke`、`InvokeAsync`、`GetFunction`、`GetInstance`、`GetMember`、`SetMember` |
+| `CompiledScript` | 脚本句柄，提供显式静态方法 `Invoke` / `InvokeAsync`、`CreateMethod`、`CreateObject` 及成员读写 |
+| `ScriptMethod` | 静态方法代理，由 `CreateMethod` 创建，`Invoke(参数)` 调用 |
+| `ScriptObject` | 实例对象代理，由 `CreateObject` 创建，提供 `Invoke` / `Get` / `Set` |
 | `HostVars`（脚本内自动注入） | 脚本按名称读写主程序变量：`Get<T>` / `Set` |
 | `ScriptCompilationException` | 编译失败，携带 Roslyn 诊断列表 |
 | `ScriptImportException` | 导入路径不存在或循环导入 |
-| `ScriptInvocationException` | 函数不存在或调用失败 |
+| `ScriptInvocationException` | 类/方法/成员不存在、重载歧义或调用失败 |
 
-脚本函数查找优先级为公开静态方法，其次公开实例方法（自动创建并缓存实例）。脚本内部抛出的异常会原样传递给宿主，不会被反射包装。
+方法查找只发生在明确指定的类或实例上，不会跨类搜索；同名方法通过类名区分，同类重载可通过参数类型区分。脚本内部抛出的异常会原样传递给宿主，不会被反射包装。
 
 ## 构建与测试
 
@@ -208,7 +201,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，71 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，76 个测试全部通过。
 
 ## 限制
 
