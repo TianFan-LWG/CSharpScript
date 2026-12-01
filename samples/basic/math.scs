@@ -1,0 +1,4 @@
+static class MathLib
+{
+    private static int Twice(int value) => value * 2;
+}

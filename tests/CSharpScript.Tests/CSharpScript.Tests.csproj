@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CSharpScript\CSharpScript.csproj" />
+    <ProjectReference Include="..\..\src\CSharpScript.Cli\CSharpScript.Cli.csproj" />
   </ItemGroup>
 
 </Project>

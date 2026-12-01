@@ -1,0 +1,34 @@
+static class Features
+{
+    public static int Generic() => Identity(7);
+
+    private static T Identity<T>(T value) => value;
+
+    public static int Delegate()
+    {
+        Func<int, int> doubleValue = value => value * 2;
+        return doubleValue(21);
+    }
+
+    public static int Event()
+    {
+        var publisher = new Publisher();
+        var calls = 0;
+        publisher.Changed += () => calls++;
+        publisher.Raise();
+        return calls;
+    }
+
+    public static async Task<int> Async()
+    {
+        await Task.Yield();
+        return 42;
+    }
+}
+
+class Publisher
+{
+    private event Action? Changed;
+
+    public void Raise() => Changed?.Invoke();
+}
