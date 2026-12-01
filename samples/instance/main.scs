@@ -1,0 +1,31 @@
+class Counter
+{
+    private int _value;
+
+    public Counter()
+    {
+    }
+
+    public Counter(int start)
+    {
+        _value = start;
+    }
+
+    private int Advance(int step) => _value += step;
+
+    public int Value => _value;
+
+    public int Next() => Advance(1);
+
+    public int Add(int step) => Advance(step);
+}
+
+static class InstanceSample
+{
+    public static int Run()
+    {
+        var counter = new Counter(10);
+        counter.Add(5);
+        return counter.Value;
+    }
+}

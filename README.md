@@ -75,11 +75,54 @@ Console.WriteLine(script.Invoke<int>("Twice", 21));
 int value = await script.InvokeAsync<int>("ComputeAsync", 42);
 ```
 
+### 调用脚本类实例
+
+示例脚本 `samples/instance/main.scs` 定义了带状态的 `Counter` 类：
+
+```csharp
+class Counter
+{
+    private int _value;
+    public Counter() { }
+    public Counter(int start) { _value = start; }
+    private int Advance(int step) => _value += step;
+    public int Value => _value;
+    public int Next() => Advance(1);
+    public int Add(int step) => Advance(step);
+}
+```
+
+脚本中所有声明编译后都是公开的，宿主可以直接创建实例、调用实例方法、甚至访问原本写成 `private` 的字段和方法：
+
+```csharp
+using var engine = new ScriptEngine();
+using var script = await engine.LoadFileAsync("samples/instance/main.scs");
+
+// 方式一：由引擎自动创建并缓存实例，按函数名调用
+script.Invoke<int>("Next");       // 1
+script.Invoke<int>("Add", 4);     // 5
+
+// 方式二：宿主直接创建脚本类实例
+var type = script.Assembly.GetType("Counter")!;
+var counter = Activator.CreateInstance(type, 10)!;
+type.GetMethod("Add")!.Invoke(counter, new object[] { 5 });
+var value = type.GetProperty("Value")!.GetValue(counter);   // 15
+
+// 方式三：强类型委托绑定实例方法
+var add = script.GetFunction<int, int>("Add");
+add(3);
+```
+
+引擎按脚本句柄缓存自动创建的实例，多次调用共享状态；不同脚本句柄之间的实例互相独立。带参数的构造函数可由宿主通过 `Activator.CreateInstance(type, args)` 直接调用。
+
 ### 命令行调用
 
 ```bash
 dotnet run --project src/CSharpScript.Cli -- samples/basic/main.scs Add 2 3
 # 输出: 7
+
+dotnet run --project src/CSharpScript.Cli -- samples/instance/main.scs Run
+# 输出: 15
 ```
 
 参数会自动尝试转换为 `int`、`long`、`double`、`bool`，否则按字符串传入。命令格式为：
@@ -108,7 +151,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，53 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，61 个测试全部通过。
 
 ## 限制
 

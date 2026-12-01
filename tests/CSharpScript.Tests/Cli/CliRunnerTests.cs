@@ -61,6 +61,19 @@ public class CliRunnerTests
     }
 
     [Fact]
+    public async Task Run_InvokesSampleThatCreatesScriptClassInstance()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var script = Path.Combine(RepoPaths.Root, "samples/instance/main.scs");
+
+        var code = await CliRunner.RunAsync([script, "Run"], output, error);
+
+        Assert.Equal(0, code);
+        Assert.Equal("15", output.ToString().Trim());
+    }
+
+    [Fact]
     public async Task Run_ReportsCompilationErrorsAndReturnsOne()
     {
         using var temp = new TempDirectory();
