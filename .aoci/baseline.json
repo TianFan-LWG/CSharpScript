@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T02:58:37Z",
-  "updated_at": "2026-12-02T13:34:26Z",
+  "updated_at": "2026-12-02T13:38:15Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -35,9 +35,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "61ba1b0ad0eb840e9c9fc58febff3aaf856d6831dffd1de343dcb4f8a2986e71",
-      "size": 18582,
-      "normalized_sha256": "61ba1b0ad0eb840e9c9fc58febff3aaf856d6831dffd1de343dcb4f8a2986e71"
+      "sha256": "8195c7191b034f258ec5bbfcf30ae5c9612c154fb1ded13eda9a5d2a3475afd8",
+      "size": 18793,
+      "normalized_sha256": "8195c7191b034f258ec5bbfcf30ae5c9612c154fb1ded13eda9a5d2a3475afd8"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -191,9 +191,9 @@
     },
     "src/CSharpScript/MemberAccessor.cs": {
       "role": "index",
-      "sha256": "3a9c0645fb0b1463e3df51e0c097eea75eaf433247da32e476978242648b7cb3",
-      "size": 5562,
-      "normalized_sha256": "3a9c0645fb0b1463e3df51e0c097eea75eaf433247da32e476978242648b7cb3"
+      "sha256": "60fb14b429f7066494912a049a85a10d37aa64fb19587d82cde4ece273d11d59",
+      "size": 6545,
+      "normalized_sha256": "60fb14b429f7066494912a049a85a10d37aa64fb19587d82cde4ece273d11d59"
     },
     "src/CSharpScript/Preprocessing/ImportStatement.cs": {
       "role": "index",
@@ -263,9 +263,9 @@
     },
     "src/CSharpScript/ScriptObject.cs": {
       "role": "index",
-      "sha256": "392899e37392a29eee43fd9343008d4672a0adc5a9adc8295af7e8d0711e077b",
-      "size": 26420,
-      "normalized_sha256": "392899e37392a29eee43fd9343008d4672a0adc5a9adc8295af7e8d0711e077b"
+      "sha256": "0f72e4906ad726c46ee0c176902d4bee211f7067ac515a411c8c1881c4ba8eb7",
+      "size": 26408,
+      "normalized_sha256": "0f72e4906ad726c46ee0c176902d4bee211f7067ac515a411c8c1881c4ba8eb7"
     },
     "src/CSharpScript/ScriptObjectActionMethod.cs": {
       "role": "index",
