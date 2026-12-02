@@ -292,6 +292,7 @@ public class GenericProxyTests
         Assert.Equal(3, store.Get<int>("Count"));
         Assert.Equal("hello", store.Get<string>("Name"));
         Assert.Equal(3, store.Get<object>("Count"));
+        Assert.Equal("hello", store.Get<object>("Name"));
 
         store.Set("Count", 7);
         Assert.Equal(7, store.Get<int>("Count"));

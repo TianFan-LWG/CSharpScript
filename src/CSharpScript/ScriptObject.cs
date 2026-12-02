@@ -37,7 +37,7 @@ public sealed class ScriptObject
         }
 
         var member = CompiledScript.FindMember(InstanceType, memberName, writable: false);
-        var created = MemberAccessor.CreateGetter<T>(member, InstanceType);
+        var created = MemberAccessor.CreateGetter<T>(member, InstanceType, Instance);
         _members[key] = created;
         return created(Instance);
     }
@@ -54,7 +54,7 @@ public sealed class ScriptObject
         }
 
         var member = CompiledScript.FindMember(InstanceType, memberName, writable: true);
-        var created = MemberAccessor.CreateSetter<T>(member, InstanceType);
+        var created = MemberAccessor.CreateSetter<T>(member, InstanceType, Instance);
         _members[key] = created;
         created(Instance, value);
     }
