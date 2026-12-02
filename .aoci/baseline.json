@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T02:58:37Z",
-  "updated_at": "2026-12-02T09:26:11Z",
+  "updated_at": "2026-12-02T11:37:52Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -35,9 +35,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "ee8ce614d29198de4fbd5d5a4ef8bc0251f111261d1e4d594593328e3c4adb56",
-      "size": 17100,
-      "normalized_sha256": "ee8ce614d29198de4fbd5d5a4ef8bc0251f111261d1e4d594593328e3c4adb56"
+      "sha256": "f7c7eb4accec73da441a8f35cb598f1f2c5b8bf71785282ea34be5607aa4b410",
+      "size": 18757,
+      "normalized_sha256": "f7c7eb4accec73da441a8f35cb598f1f2c5b8bf71785282ea34be5607aa4b410"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -263,33 +263,39 @@
     },
     "src/CSharpScript/ScriptObject.cs": {
       "role": "index",
-      "sha256": "98dd407e5cfcf9110e291a820a3f9ec63b40de451f4aec2a4da821b9e5dedab4",
-      "size": 20681,
-      "normalized_sha256": "98dd407e5cfcf9110e291a820a3f9ec63b40de451f4aec2a4da821b9e5dedab4"
+      "sha256": "7ba750a3016bdfbb0578d906ee80c85783e5ace784040696a261a5f737afdc08",
+      "size": 25579,
+      "normalized_sha256": "7ba750a3016bdfbb0578d906ee80c85783e5ace784040696a261a5f737afdc08"
     },
     "src/CSharpScript/ScriptObjectActionMethod.cs": {
       "role": "index",
-      "sha256": "0a69fadc43179d3faba9ef7def549e120391b28c24e20d92c5009b587e959417",
-      "size": 3563,
-      "normalized_sha256": "5ad8ad79d37683ba5d4ce16e18b30df1b1ad73d63b7ccfe6e97f691f77e37b4d"
+      "sha256": "c530b80f00bef39e61a7bdaadf107b5f9ffe7300f844506e32f54d79535a5200",
+      "size": 9623,
+      "normalized_sha256": "d37884ea3e937aca87589dbd990a565600749ba220cafd95484d1cec93c06c78"
     },
     "src/CSharpScript/ScriptObjectAsyncActionMethod.cs": {
       "role": "index",
-      "sha256": "11c979a743baacee0533d8077c4bfb60526fc2696c6229d95153edf061b49c37",
-      "size": 3702,
-      "normalized_sha256": "11c979a743baacee0533d8077c4bfb60526fc2696c6229d95153edf061b49c37"
+      "sha256": "f72c00c23d7a88f258ef5b93da118441c129e7d9e3389a5f9b583a467c77ff02",
+      "size": 9522,
+      "normalized_sha256": "f72c00c23d7a88f258ef5b93da118441c129e7d9e3389a5f9b583a467c77ff02"
     },
     "src/CSharpScript/ScriptObjectAsyncFuncMethod.cs": {
       "role": "index",
-      "sha256": "1301290546aacf3a51fa7a73f6c66574ff62d51cd1a5bc71a4cabd8ab2a21799",
-      "size": 3948,
-      "normalized_sha256": "1301290546aacf3a51fa7a73f6c66574ff62d51cd1a5bc71a4cabd8ab2a21799"
+      "sha256": "0a86829ceebc28df842b98e47ac6291844bb82afcd6e9ff9c4a9de539b78a98c",
+      "size": 10224,
+      "normalized_sha256": "0a86829ceebc28df842b98e47ac6291844bb82afcd6e9ff9c4a9de539b78a98c"
+    },
+    "src/CSharpScript/ScriptObjectFuncHelper.cs": {
+      "role": "index",
+      "sha256": "d7c5e495dbd9a025dc470ff453ef1ecb0300175a760de3984cdd341e4c3b653e",
+      "size": 9577,
+      "normalized_sha256": "d7c5e495dbd9a025dc470ff453ef1ecb0300175a760de3984cdd341e4c3b653e"
     },
     "src/CSharpScript/ScriptObjectFuncMethod.cs": {
       "role": "index",
-      "sha256": "13b09db68f12b325addc754ff9d25d9218299e6d65163ab6ca7a760582e68f3b",
-      "size": 3714,
-      "normalized_sha256": "13b09db68f12b325addc754ff9d25d9218299e6d65163ab6ca7a760582e68f3b"
+      "sha256": "75b14b83e460ecbe6943f0fe60c094dd551dce83156f1d3c735701e108f8a245",
+      "size": 9510,
+      "normalized_sha256": "75b14b83e460ecbe6943f0fe60c094dd551dce83156f1d3c735701e108f8a245"
     },
     "src/CSharpScript/TypesHelper.cs": {
       "role": "index",
@@ -317,9 +323,9 @@
     },
     "tests/CSharpScript.Tests/GenericProxyTests.cs": {
       "role": "observe",
-      "sha256": "ba430a8315c31f008318fea7f32d9d06712d25708fd2bb162e764726f1363e73",
-      "size": 12172,
-      "normalized_sha256": "ba430a8315c31f008318fea7f32d9d06712d25708fd2bb162e764726f1363e73"
+      "sha256": "5b7eafc04189f1cd5c8fac98d1590f3cb220dcd048b96e9e1ca9b7b5fd2d77a4",
+      "size": 13632,
+      "normalized_sha256": "5b7eafc04189f1cd5c8fac98d1590f3cb220dcd048b96e9e1ca9b7b5fd2d77a4"
     },
     "tests/CSharpScript.Tests/HostState.cs": {
       "role": "observe",
