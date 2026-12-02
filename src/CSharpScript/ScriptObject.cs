@@ -8,6 +8,7 @@ public sealed class ScriptObject
     public object Instance { get; }
     public Type InstanceType { get; }
     private readonly ConcurrentDictionary<string, object> _actions = new();
+    private readonly ConcurrentDictionary<string, object> _members = new();
 
     internal ScriptObject(CompiledScript script, object instance)
     {
@@ -25,11 +26,38 @@ public sealed class ScriptObject
     public Task<T> InvokeAsync<T>(string methodName, params object?[]? args) =>
         CompiledScript.AwaitResult<T>(Invoke(methodName, args));
 
-    public object? Get(string memberName) => Script.GetMember(Instance, memberName);
+    public object? Get(string memberName) => Get<object?>(memberName);
 
-    public T Get<T>(string memberName) => Script.GetMember<T>(Instance, memberName);
+    public T Get<T>(string memberName)
+    {
+        var key = CacheKey(memberName, "get", typeof(T));
+        if (_members.TryGetValue(key, out var cached) && cached is Func<object?, T> getter)
+        {
+            return getter(Instance);
+        }
 
-    public void Set(string memberName, object? value) => Script.SetMember(Instance, memberName, value);
+        var member = CompiledScript.FindMember(InstanceType, memberName, writable: false);
+        var created = MemberAccessor.CreateGetter<T>(member, InstanceType);
+        _members[key] = created;
+        return created(Instance);
+    }
+
+    public void Set(string memberName, object? value) => Set<object?>(memberName, value);
+
+    public void Set<T>(string memberName, T value)
+    {
+        var key = CacheKey(memberName, "set", typeof(T));
+        if (_members.TryGetValue(key, out var cached) && cached is Action<object?, T> setter)
+        {
+            setter(Instance, value);
+            return;
+        }
+
+        var member = CompiledScript.FindMember(InstanceType, memberName, writable: true);
+        var created = MemberAccessor.CreateSetter<T>(member, InstanceType);
+        _members[key] = created;
+        created(Instance, value);
+    }
 
     public ScriptObjectActionMethod CreateActionMethod(string methodName)
     {

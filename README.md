@@ -140,6 +140,8 @@ int next = counter.Invoke<int>("Next");     // 103
 // counter.Set("_value", 1);                // 私有字段不可访问，抛 ScriptInvocationException
 ```
 
+`Get<T>` / `Set<T>` 首次访问时按成员与参数类型把字段/属性读写编译为强类型委托并缓存，后续调用不再做反射查找，只付一次普通委托调用成本。
+
 实例方法同样可绑定为泛型委托代理，委托会绑定到该 `ScriptObject` 持有的实例，重复创建会命中缓存：
 
 ```csharp
@@ -270,7 +272,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，87 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，88 个测试全部通过。
 
 ## 限制
 

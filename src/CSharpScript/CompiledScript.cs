@@ -263,7 +263,7 @@ public sealed class CompiledScript : IDisposable
     private static Type[]? GetArgumentTypes(object?[]? args) =>
         args?.Select(argument => argument?.GetType() ?? typeof(object)).ToArray();
 
-    private static MemberInfo FindMember(Type type, string name, bool writable)
+    internal static MemberInfo FindMember(Type type, string name, bool writable)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy;

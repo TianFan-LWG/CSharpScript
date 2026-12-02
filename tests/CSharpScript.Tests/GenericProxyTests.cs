@@ -268,4 +268,40 @@ public class GenericProxyTests
         await pulse.InvokeAsyncAction("BeatAsync");
         Assert.Equal(11, await pulse.InvokeAsyncFunc<int>("ReadAsync"));
     }
+
+    [Fact]
+    public void ScriptObject_GetAndSet_UseCachedStrongTypedDelegates()
+    {
+        const string source = """
+            public class Store
+            {
+                public int Count;
+                public string Name { get; set; } = "init";
+                private int _hidden;
+                public int Hidden => _hidden;
+                public void SetHidden(int v) => _hidden = v;
+            }
+            """;
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("store.scs", source);
+        var store = script.CreateObject("Store");
+
+        store.Set("Count", 3);
+        store.Set("Name", "hello");
+
+        Assert.Equal(3, store.Get<int>("Count"));
+        Assert.Equal("hello", store.Get<string>("Name"));
+        Assert.Equal(3, store.Get<object>("Count"));
+
+        store.Set("Count", 7);
+        Assert.Equal(7, store.Get<int>("Count"));
+
+        store.InvokeAction("SetHidden", 5);
+        Assert.Equal(5, store.Get<int>("Hidden"));
+
+        Assert.Throws<ScriptInvocationException>(() => store.Get<int>("_hidden"));
+        Assert.Throws<ScriptInvocationException>(() => store.Get<int>("Missing"));
+        Assert.Throws<ScriptInvocationException>(() => store.Set("Hidden", 1));
+        Assert.Throws<ScriptInvocationException>(() => store.Set("Missing", 1));
+    }
 }
