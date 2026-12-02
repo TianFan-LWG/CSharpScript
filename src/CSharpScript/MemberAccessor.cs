@@ -9,9 +9,11 @@ namespace CSharpScript;
 /// <summary>
 /// 脚本成员强类型读写委托的构建与静态缓存：
 /// 外层按实例类型 ConditionalWeakTable&lt;Type, ...&gt; 弱键分桶，内层以"成员名+方向+泛型形状"为键。
-/// 命中时直接返回最终委托，跳过 FindMember 反射查找；未命中才回调查找 MemberInfo 并构建。
+/// Get* 只查缓存，未命中返回 null（不做反射、不接收查找委托）；
+/// Create* 接收已查到的 MemberInfo，构建读写委托并写入缓存。
+/// 调用方先 Get 判空，未命中才 FindMember，再 Create，避免热路径分配查找闭包。
 /// 开放委托包装与表达式树包装均按实例参数化，可跨实例共享；
-/// 值类型实例的闭包绑定（setter 改箱子字段）不可共享，在查找前短路、不进类型级缓存。
+/// 值类型实例的闭包绑定（setter 改箱子字段）不可共享，Create 时直接构建、不写入类型级缓存。
 /// cacheKey 必须包含成员名、方向与泛型参数类型，保证同键构建结果唯一。
 /// </summary>
 internal static class MemberAccessor
@@ -19,26 +21,36 @@ internal static class MemberAccessor
     private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, object>> GetterCache = new();
     private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, object>> SetterCache = new();
 
-    public static Func<object?, T> CreateGetter<T>(Type instanceType, string cacheKey, Func<MemberInfo> findMember, object instance)
+    public static Func<object?, T>? GetGetter<T>(Type instanceType, string cacheKey) =>
+        GetterCache.TryGetValue(instanceType, out var bucket) && bucket.TryGetValue(cacheKey, out var accessor)
+            ? accessor as Func<object?, T>
+            : null;
+
+    public static Func<object?, T> CreateGetter<T>(Type instanceType, string cacheKey, MemberInfo member, object instance)
     {
         if (instanceType.IsValueType)
         {
-            return BuildGetter<T>(findMember(), instanceType, instance);
+            return BuildGetter<T>(member, instanceType, instance);
         }
 
-        var bucket = GetterCache.GetValue(instanceType, static t => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
-        return (Func<object?, T>)bucket.GetOrAdd(cacheKey, _ => BuildGetter<T>(findMember(), instanceType, instance));
+        var bucket = GetterCache.GetValue(instanceType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
+        return (Func<object?, T>)bucket.GetOrAdd(cacheKey, _ => BuildGetter<T>(member, instanceType, instance));
     }
 
-    public static Action<object?, T> CreateSetter<T>(Type instanceType, string cacheKey, Func<MemberInfo> findMember, object instance)
+    public static Action<object?, T>? GetSetter<T>(Type instanceType, string cacheKey) =>
+        SetterCache.TryGetValue(instanceType, out var bucket) && bucket.TryGetValue(cacheKey, out var accessor)
+            ? accessor as Action<object?, T>
+            : null;
+
+    public static Action<object?, T> CreateSetter<T>(Type instanceType, string cacheKey, MemberInfo member, object instance)
     {
         if (instanceType.IsValueType)
         {
-            return BuildSetter<T>(findMember(), instanceType, instance);
+            return BuildSetter<T>(member, instanceType, instance);
         }
 
-        var bucket = SetterCache.GetValue(instanceType, static t => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
-        return (Action<object?, T>)bucket.GetOrAdd(cacheKey, _ => BuildSetter<T>(findMember(), instanceType, instance));
+        var bucket = SetterCache.GetValue(instanceType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
+        return (Action<object?, T>)bucket.GetOrAdd(cacheKey, _ => BuildSetter<T>(member, instanceType, instance));
     }
 
     private static Func<object?, T> BuildGetter<T>(MemberInfo member, Type instanceType, object instance)

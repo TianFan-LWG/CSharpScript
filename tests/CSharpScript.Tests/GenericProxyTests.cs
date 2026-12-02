@@ -317,11 +317,15 @@ public class GenericProxyTests
 
         var type = first.InstanceType;
         const string key = "Add:action:System.Int32";
+        var method = type.GetMethod("Add")!;
 
-        var open = ScriptObjectFuncHelper.GetOrCreateAction<int>(type, key, () => type.GetMethod("Add")!);
+        Assert.Null(ScriptObjectFuncHelper.GetAction<int>(type, key));
+
+        var open = ScriptObjectFuncHelper.CreateAction<int>(type, key, method);
 
         Assert.NotNull(open);
-        Assert.Same(open, ScriptObjectFuncHelper.GetOrCreateAction<int>(type, key, () => type.GetMethod("Add")!));
+        Assert.Same(open, ScriptObjectFuncHelper.GetAction<int>(type, key));
+        Assert.Same(open, ScriptObjectFuncHelper.CreateAction<int>(type, key, method));
 
         open!.Invoke(first.Instance, 3);
         open.Invoke(second.Instance, 5);
@@ -331,19 +335,34 @@ public class GenericProxyTests
     }
 
     [Fact]
-    public void ScriptObjectFuncHelper_HitSkipsFindMethodLookup()
+    public void ScriptObjectFuncHelper_ValueTypeInstanceNeverCaches()
     {
-        const string source = "public class Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
+        const string source = "public struct Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
         using var engine = new ScriptEngine();
-        using var script = engine.LoadSource("counter-open-hit.scs", source);
+        using var script = engine.LoadSource("counter-struct-open.scs", source);
         var counter = script.CreateObject("Counter");
         var type = counter.InstanceType;
         const string key = "Add:action:System.Int32";
 
-        var open = ScriptObjectFuncHelper.GetOrCreateAction<int>(type, key, () => type.GetMethod("Add")!);
-        var cached = ScriptObjectFuncHelper.GetOrCreateAction<int>(type, key, () => throw new InvalidOperationException("缓存命中时不应执行查找"));
+        Assert.Null(ScriptObjectFuncHelper.CreateAction<int>(type, key, type.GetMethod("Add")!));
+        Assert.Null(ScriptObjectFuncHelper.GetAction<int>(type, key));
+    }
 
-        Assert.Same(open, cached);
+    [Fact]
+    public void ScriptObject_ActionMethodPopulatesTypeLevelCacheForOtherInstances()
+    {
+        const string source = "public class Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("counter-open-sharing.scs", source);
+        var first = script.CreateObject("Counter");
+        var second = script.CreateObject("Counter");
+
+        first.CreateActionMethod<int>("Add").Invoke(3);
+        second.CreateActionMethod<int>("Add").Invoke(5);
+
+        Assert.NotNull(ScriptObjectFuncHelper.GetAction<int>(first.InstanceType, "Add:action:System.Int32"));
+        Assert.Equal(3, first.Get<int>("Value"));
+        Assert.Equal(5, second.Get<int>("Value"));
     }
 
     [Fact]
