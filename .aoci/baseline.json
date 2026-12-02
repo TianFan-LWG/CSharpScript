@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T02:58:37Z",
-  "updated_at": "2026-12-02T12:07:30Z",
+  "updated_at": "2026-12-02T13:34:26Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -35,9 +35,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "3ef50c3da92b81aa51c0d3358a8923928b69eff2e5def508f3f17d60ff0dcabc",
-      "size": 18459,
-      "normalized_sha256": "3ef50c3da92b81aa51c0d3358a8923928b69eff2e5def508f3f17d60ff0dcabc"
+      "sha256": "61ba1b0ad0eb840e9c9fc58febff3aaf856d6831dffd1de343dcb4f8a2986e71",
+      "size": 18582,
+      "normalized_sha256": "61ba1b0ad0eb840e9c9fc58febff3aaf856d6831dffd1de343dcb4f8a2986e71"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -263,9 +263,9 @@
     },
     "src/CSharpScript/ScriptObject.cs": {
       "role": "index",
-      "sha256": "7ba750a3016bdfbb0578d906ee80c85783e5ace784040696a261a5f737afdc08",
-      "size": 25579,
-      "normalized_sha256": "7ba750a3016bdfbb0578d906ee80c85783e5ace784040696a261a5f737afdc08"
+      "sha256": "392899e37392a29eee43fd9343008d4672a0adc5a9adc8295af7e8d0711e077b",
+      "size": 26420,
+      "normalized_sha256": "392899e37392a29eee43fd9343008d4672a0adc5a9adc8295af7e8d0711e077b"
     },
     "src/CSharpScript/ScriptObjectActionMethod.cs": {
       "role": "index",
@@ -287,9 +287,9 @@
     },
     "src/CSharpScript/ScriptObjectFuncHelper.cs": {
       "role": "index",
-      "sha256": "d7c5e495dbd9a025dc470ff453ef1ecb0300175a760de3984cdd341e4c3b653e",
-      "size": 9577,
-      "normalized_sha256": "d7c5e495dbd9a025dc470ff453ef1ecb0300175a760de3984cdd341e4c3b653e"
+      "sha256": "30989b2bb178f305317fa17884029a0e3735127ce0aa01fb7fbfc0fd011f6d69",
+      "size": 11426,
+      "normalized_sha256": "30989b2bb178f305317fa17884029a0e3735127ce0aa01fb7fbfc0fd011f6d69"
     },
     "src/CSharpScript/ScriptObjectFuncMethod.cs": {
       "role": "index",
@@ -323,9 +323,9 @@
     },
     "tests/CSharpScript.Tests/GenericProxyTests.cs": {
       "role": "observe",
-      "sha256": "2cb6334085d2fdf923660c14e9030c7e0b42d98c22c72ec7b217d8246558b85b",
-      "size": 14943,
-      "normalized_sha256": "2cb6334085d2fdf923660c14e9030c7e0b42d98c22c72ec7b217d8246558b85b"
+      "sha256": "d1f5ff0105fe47205440cf664cb1dfdd173281b8f3cec7dc98202f1e0cfa3e3a",
+      "size": 15827,
+      "normalized_sha256": "d1f5ff0105fe47205440cf664cb1dfdd173281b8f3cec7dc98202f1e0cfa3e3a"
     },
     "tests/CSharpScript.Tests/HostState.cs": {
       "role": "observe",
