@@ -112,6 +112,93 @@ public class GenericProxyTests
     }
 
     [Fact]
+    public void ScriptObject_CreateActionMethod_SupportsFiveParameters()
+    {
+        const string source = """
+            class Bag
+            {
+                public int Sum;
+                public void Fill(int a, int b, int c, int d, int e) => Sum = a + b + c + d + e;
+            }
+            """;
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("bag.scs", source);
+        var bag = script.CreateObject("Bag");
+
+        bag.CreateActionMethod<int, int, int, int, int>("Fill").Invoke(1, 2, 3, 4, 5);
+
+        Assert.Equal(15, bag.Get<int>("Sum"));
+    }
+
+    [Fact]
+    public void ScriptObject_CreateFuncMethod_ReturnsTypedResult()
+    {
+        const string source = "class Calc { public int Add(int a, int b) => a + b; public string Name() => \"calc\"; }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("inst-func.scs", source);
+        var calc = script.CreateObject("Calc");
+
+        Assert.Equal(9, calc.CreateFuncMethod<int, int, int>("Add").Invoke(4, 5));
+        Assert.Equal("calc", calc.CreateFuncMethod<string>("Name").Invoke());
+    }
+
+    [Fact]
+    public void ScriptObject_CreateFuncMethod_ResolvesOverloadByGenericTypes()
+    {
+        const string source = "class Ops { public string Run(int x) => \"int\"; public string Run(string x) => \"string\"; }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("inst-overload.scs", source);
+        var ops = script.CreateObject("Ops");
+
+        Assert.Equal("int", ops.CreateFuncMethod<int, string>("Run").Invoke(1));
+        Assert.Equal("string", ops.CreateFuncMethod<string, string>("Run").Invoke("x"));
+    }
+
+    [Fact]
+    public async Task ScriptObject_CreateAsyncActionMethod_AwaitsTask()
+    {
+        const string source = """
+            class Worker
+            {
+                private bool _done;
+                public async Task Mark() { await Task.Yield(); _done = true; }
+                public bool IsDone() => _done;
+            }
+            """;
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("inst-async-action.scs", source);
+        var worker = script.CreateObject("Worker");
+
+        await worker.CreateAsyncActionMethod("Mark").InvokeAsync();
+
+        Assert.True(worker.Get<bool>("_done"));
+    }
+
+    [Fact]
+    public async Task ScriptObject_CreateAsyncFuncMethod_ReturnsTaskResult()
+    {
+        const string source = "class Worker { public async Task<int> GetAsync(int x) { await Task.Yield(); return x + 1; } }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("inst-async-func.scs", source);
+        var worker = script.CreateObject("Worker");
+
+        Assert.Equal(8, await worker.CreateAsyncFuncMethod<int, int>("GetAsync").InvokeAsync(7));
+    }
+
+    [Fact]
+    public void ScriptObject_FuncAndAsyncProxiesAreCached()
+    {
+        const string source = "class Calc { public void Log(int a) { } public int Add(int a) => a; public async Task<int> GetAsync(int x) => await Task.FromResult(x); }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("inst-cache.scs", source);
+        var calc = script.CreateObject("Calc");
+
+        Assert.Same(calc.CreateFuncMethod<int, int>("Add"), calc.CreateFuncMethod<int, int>("Add"));
+        Assert.Same(calc.CreateAsyncFuncMethod<int, int>("GetAsync"), calc.CreateAsyncFuncMethod<int, int>("GetAsync"));
+        Assert.NotSame((object)calc.CreateActionMethod<int>("Log"), (object)calc.CreateFuncMethod<int, int>("Add"));
+    }
+
+    [Fact]
     public void DelegateProxy_ThrowsAfterDispose()
     {
         var engine = new ScriptEngine();
