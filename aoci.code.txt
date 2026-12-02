@@ -11,6 +11,7 @@ global.json[FV6T]: F:固定项目使用的 .NET SDK 版本 | R:- | A:指定 SDK 
 
 ===/<repository>/docs/===
 设计文档.md[SG7M]: F:记录脚本语言的设计方案与实现取舍 | R:code:需求文档.md | A:说明 Roslyn 源码级编译、import、C# 原生访问修饰符语义、宿主 API、泛型委托代理动机、阶段划分与验证标准 | S:-
+基准测试报告.md[SG5M]: F:方法调用链路的基准测试报告与数据结论 | R:code:ScriptFuncHelper.cs,code:ScriptObject.cs,code:ScriptObjectFuncHelper.cs,code:MemberAccessor.cs,code:设计文档.md | A:静态组与实例组各自内部对比原生调用、反射、每次重建委托、缓存代理直调与便捷入口命中；给出代理直调静态 1.67ns、实例 4.36ns 零分配与反射基线 333ns/175ns 的实测数据；指出便捷入口剩余约 120ns 与 320B 分配源自字符串缓存键构造 | S:数据为小样本，结论依据量级与分配特征；仅覆盖两 int 参数形态
 
 ===/<repository>/samples/basic/===
 main.scs[EG4T]: F:基础导入示例的入口脚本 | R:code:samples/basic/math.scs | A:通过 import 引入 math.scs，public static class BasicSample 暴露 public Add，返回 MathLib.Twice(a) 加 b | S:-
