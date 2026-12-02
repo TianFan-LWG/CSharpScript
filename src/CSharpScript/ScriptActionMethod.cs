@@ -10,7 +10,7 @@ public sealed class ScriptActionMethod
     internal ScriptActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Action)method.CreateDelegate(TypesHelper.ActionType());
+        _method = (Action)method.CreateDelegate(typeof(Action));
     }
 
     public void Invoke()
@@ -28,7 +28,7 @@ public sealed class ScriptActionMethod<T1>
     internal ScriptActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Action<T1>)method.CreateDelegate(TypesHelper.ActionType(typeof(T1)));
+        _method = (Action<T1>)method.CreateDelegate(typeof(Action<T1>));
     }
 
     public void Invoke(T1 arg1)
@@ -46,7 +46,7 @@ public sealed class ScriptActionMethod<T1, T2>
     internal ScriptActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Action<T1, T2>)method.CreateDelegate(TypesHelper.ActionType(typeof(T1), typeof(T2)));
+        _method = (Action<T1, T2>)method.CreateDelegate(typeof(Action<T1, T2>));
     }
 
     public void Invoke(T1 arg1, T2 arg2)
@@ -64,7 +64,7 @@ public sealed class ScriptActionMethod<T1, T2, T3>
     internal ScriptActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Action<T1, T2, T3>)method.CreateDelegate(TypesHelper.ActionType(typeof(T1), typeof(T2), typeof(T3)));
+        _method = (Action<T1, T2, T3>)method.CreateDelegate(typeof(Action<T1, T2, T3>));
     }
 
     public void Invoke(T1 arg1, T2 arg2, T3 arg3)
@@ -82,7 +82,7 @@ public sealed class ScriptActionMethod<T1, T2, T3, T4>
     internal ScriptActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Action<T1, T2, T3, T4>)method.CreateDelegate(TypesHelper.ActionType(typeof(T1), typeof(T2), typeof(T3), typeof(T4)));
+        _method = (Action<T1, T2, T3, T4>)method.CreateDelegate(typeof(Action<T1, T2, T3, T4>));
     }
 
     public void Invoke(T1 arg1, T2 arg2, T3 arg3, T4 arg4)
@@ -100,7 +100,7 @@ public sealed class ScriptActionMethod<T1, T2, T3, T4, T5>
     internal ScriptActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Action<T1, T2, T3, T4, T5>)method.CreateDelegate(TypesHelper.ActionType(typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)));
+        _method = (Action<T1, T2, T3, T4, T5>)method.CreateDelegate(typeof(Action<T1, T2, T3, T4, T5>));
     }
 
     public void Invoke(T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5)

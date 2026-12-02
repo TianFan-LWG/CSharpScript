@@ -38,7 +38,7 @@ public sealed class ScriptObjectOpenFuncMethod<TI, TResult> : IScriptObjectFuncM
 
     internal ScriptObjectOpenFuncMethod(MethodInfo method)
     {
-        _method = (Func<TI, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(TI)));
+        _method = (Func<TI, TResult>)method.CreateDelegate(typeof(Func<TI, TResult>));
     }
 
     public TResult Invoke(object instance) => _method((TI)instance);
@@ -50,7 +50,7 @@ public sealed class ScriptObjectOpenFuncMethod<TI, T1, TResult> : IScriptObjectF
 
     internal ScriptObjectOpenFuncMethod(MethodInfo method)
     {
-        _method = (Func<TI, T1, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(TI), typeof(T1)));
+        _method = (Func<TI, T1, TResult>)method.CreateDelegate(typeof(Func<TI, T1, TResult>));
     }
 
     public TResult Invoke(object instance, T1 arg1) => _method((TI)instance, arg1);
@@ -62,7 +62,7 @@ public sealed class ScriptObjectOpenFuncMethod<TI, T1, T2, TResult> : IScriptObj
 
     internal ScriptObjectOpenFuncMethod(MethodInfo method)
     {
-        _method = (Func<TI, T1, T2, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(TI), typeof(T1), typeof(T2)));
+        _method = (Func<TI, T1, T2, TResult>)method.CreateDelegate(typeof(Func<TI, T1, T2, TResult>));
     }
 
     public TResult Invoke(object instance, T1 arg1, T2 arg2) => _method((TI)instance, arg1, arg2);
@@ -74,7 +74,7 @@ public sealed class ScriptObjectOpenFuncMethod<TI, T1, T2, T3, TResult> : IScrip
 
     internal ScriptObjectOpenFuncMethod(MethodInfo method)
     {
-        _method = (Func<TI, T1, T2, T3, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(TI), typeof(T1), typeof(T2), typeof(T3)));
+        _method = (Func<TI, T1, T2, T3, TResult>)method.CreateDelegate(typeof(Func<TI, T1, T2, T3, TResult>));
     }
 
     public TResult Invoke(object instance, T1 arg1, T2 arg2, T3 arg3) => _method((TI)instance, arg1, arg2, arg3);
@@ -86,7 +86,7 @@ public sealed class ScriptObjectOpenFuncMethod<TI, T1, T2, T3, T4, TResult> : IS
 
     internal ScriptObjectOpenFuncMethod(MethodInfo method)
     {
-        _method = (Func<TI, T1, T2, T3, T4, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(TI), typeof(T1), typeof(T2), typeof(T3), typeof(T4)));
+        _method = (Func<TI, T1, T2, T3, T4, TResult>)method.CreateDelegate(typeof(Func<TI, T1, T2, T3, T4, TResult>));
     }
 
     public TResult Invoke(object instance, T1 arg1, T2 arg2, T3 arg3, T4 arg4) => _method((TI)instance, arg1, arg2, arg3, arg4);
@@ -98,7 +98,7 @@ public sealed class ScriptObjectOpenFuncMethod<TI, T1, T2, T3, T4, T5, TResult> 
 
     internal ScriptObjectOpenFuncMethod(MethodInfo method)
     {
-        _method = (Func<TI, T1, T2, T3, T4, T5, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(TI), typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)));
+        _method = (Func<TI, T1, T2, T3, T4, T5, TResult>)method.CreateDelegate(typeof(Func<TI, T1, T2, T3, T4, T5, TResult>));
     }
 
     public TResult Invoke(object instance, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5) => _method((TI)instance, arg1, arg2, arg3, arg4, arg5);
@@ -119,7 +119,7 @@ public sealed class ScriptObjectFuncMethod<TResult>
     internal ScriptObjectFuncMethod(ScriptObject scriptObject, MethodInfo method)
     {
         _scriptObject = scriptObject;
-        _closed = (Func<TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult)), scriptObject.Instance);
+        _closed = (Func<TResult>)method.CreateDelegate(typeof(Func<TResult>), scriptObject.Instance);
     }
 
     public TResult Invoke()
@@ -144,7 +144,7 @@ public sealed class ScriptObjectFuncMethod<T1, TResult>
     internal ScriptObjectFuncMethod(ScriptObject scriptObject, MethodInfo method)
     {
         _scriptObject = scriptObject;
-        _closed = (Func<T1, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(T1)), scriptObject.Instance);
+        _closed = (Func<T1, TResult>)method.CreateDelegate(typeof(Func<T1, TResult>), scriptObject.Instance);
     }
 
     public TResult Invoke(T1 arg1)
@@ -169,7 +169,7 @@ public sealed class ScriptObjectFuncMethod<T1, T2, TResult>
     internal ScriptObjectFuncMethod(ScriptObject scriptObject, MethodInfo method)
     {
         _scriptObject = scriptObject;
-        _closed = (Func<T1, T2, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(T1), typeof(T2)), scriptObject.Instance);
+        _closed = (Func<T1, T2, TResult>)method.CreateDelegate(typeof(Func<T1, T2, TResult>), scriptObject.Instance);
     }
 
     public TResult Invoke(T1 arg1, T2 arg2)
@@ -194,7 +194,7 @@ public sealed class ScriptObjectFuncMethod<T1, T2, T3, TResult>
     internal ScriptObjectFuncMethod(ScriptObject scriptObject, MethodInfo method)
     {
         _scriptObject = scriptObject;
-        _closed = (Func<T1, T2, T3, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(T1), typeof(T2), typeof(T3)), scriptObject.Instance);
+        _closed = (Func<T1, T2, T3, TResult>)method.CreateDelegate(typeof(Func<T1, T2, T3, TResult>), scriptObject.Instance);
     }
 
     public TResult Invoke(T1 arg1, T2 arg2, T3 arg3)
@@ -219,7 +219,7 @@ public sealed class ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>
     internal ScriptObjectFuncMethod(ScriptObject scriptObject, MethodInfo method)
     {
         _scriptObject = scriptObject;
-        _closed = (Func<T1, T2, T3, T4, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(T1), typeof(T2), typeof(T3), typeof(T4)), scriptObject.Instance);
+        _closed = (Func<T1, T2, T3, T4, TResult>)method.CreateDelegate(typeof(Func<T1, T2, T3, T4, TResult>), scriptObject.Instance);
     }
 
     public TResult Invoke(T1 arg1, T2 arg2, T3 arg3, T4 arg4)
@@ -244,7 +244,7 @@ public sealed class ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>
     internal ScriptObjectFuncMethod(ScriptObject scriptObject, MethodInfo method)
     {
         _scriptObject = scriptObject;
-        _closed = (Func<T1, T2, T3, T4, T5, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)), scriptObject.Instance);
+        _closed = (Func<T1, T2, T3, T4, T5, TResult>)method.CreateDelegate(typeof(Func<T1, T2, T3, T4, T5, TResult>), scriptObject.Instance);
     }
 
     public TResult Invoke(T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5)

@@ -10,7 +10,7 @@ public sealed class ScriptFuncMethod<TResult>
     internal ScriptFuncMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult)));
+        _method = (Func<TResult>)method.CreateDelegate(typeof(Func<TResult>));
     }
 
     public TResult Invoke()
@@ -28,7 +28,7 @@ public sealed class ScriptFuncMethod<T1, TResult>
     internal ScriptFuncMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<T1, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(T1)));
+        _method = (Func<T1, TResult>)method.CreateDelegate(typeof(Func<T1, TResult>));
     }
 
     public TResult Invoke(T1 arg1)
@@ -46,7 +46,7 @@ public sealed class ScriptFuncMethod<T1, T2, TResult>
     internal ScriptFuncMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<T1, T2, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(T1), typeof(T2)));
+        _method = (Func<T1, T2, TResult>)method.CreateDelegate(typeof(Func<T1, T2, TResult>));
     }
 
     public TResult Invoke(T1 arg1, T2 arg2)
@@ -64,7 +64,7 @@ public sealed class ScriptFuncMethod<T1, T2, T3, TResult>
     internal ScriptFuncMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<T1, T2, T3, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(T1), typeof(T2), typeof(T3)));
+        _method = (Func<T1, T2, T3, TResult>)method.CreateDelegate(typeof(Func<T1, T2, T3, TResult>));
     }
 
     public TResult Invoke(T1 arg1, T2 arg2, T3 arg3)
@@ -82,7 +82,7 @@ public sealed class ScriptFuncMethod<T1, T2, T3, T4, TResult>
     internal ScriptFuncMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<T1, T2, T3, T4, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(T1), typeof(T2), typeof(T3), typeof(T4)));
+        _method = (Func<T1, T2, T3, T4, TResult>)method.CreateDelegate(typeof(Func<T1, T2, T3, T4, TResult>));
     }
 
     public TResult Invoke(T1 arg1, T2 arg2, T3 arg3, T4 arg4)
@@ -100,7 +100,7 @@ public sealed class ScriptFuncMethod<T1, T2, T3, T4, T5, TResult>
     internal ScriptFuncMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<T1, T2, T3, T4, T5, TResult>)method.CreateDelegate(TypesHelper.FuncType(typeof(TResult), typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)));
+        _method = (Func<T1, T2, T3, T4, T5, TResult>)method.CreateDelegate(typeof(Func<T1, T2, T3, T4, T5, TResult>));
     }
 
     public TResult Invoke(T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5)

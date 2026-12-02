@@ -10,7 +10,7 @@ public sealed class ScriptAsyncActionMethod
     internal ScriptAsyncActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<Task>)method.CreateDelegate(TypesHelper.FuncType(typeof(Task)));
+        _method = (Func<Task>)method.CreateDelegate(typeof(Func<Task>));
     }
 
     public Task InvokeAsync()
@@ -28,7 +28,7 @@ public sealed class ScriptAsyncActionMethod<T1>
     internal ScriptAsyncActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<T1, Task>)method.CreateDelegate(TypesHelper.FuncType(typeof(Task), typeof(T1)));
+        _method = (Func<T1, Task>)method.CreateDelegate(typeof(Func<T1, Task>));
     }
 
     public Task InvokeAsync(T1 arg1)
@@ -46,7 +46,7 @@ public sealed class ScriptAsyncActionMethod<T1, T2>
     internal ScriptAsyncActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<T1, T2, Task>)method.CreateDelegate(TypesHelper.FuncType(typeof(Task), typeof(T1), typeof(T2)));
+        _method = (Func<T1, T2, Task>)method.CreateDelegate(typeof(Func<T1, T2, Task>));
     }
 
     public Task InvokeAsync(T1 arg1, T2 arg2)
@@ -64,7 +64,7 @@ public sealed class ScriptAsyncActionMethod<T1, T2, T3>
     internal ScriptAsyncActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<T1, T2, T3, Task>)method.CreateDelegate(TypesHelper.FuncType(typeof(Task), typeof(T1), typeof(T2), typeof(T3)));
+        _method = (Func<T1, T2, T3, Task>)method.CreateDelegate(typeof(Func<T1, T2, T3, Task>));
     }
 
     public Task InvokeAsync(T1 arg1, T2 arg2, T3 arg3)
@@ -82,7 +82,7 @@ public sealed class ScriptAsyncActionMethod<T1, T2, T3, T4>
     internal ScriptAsyncActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<T1, T2, T3, T4, Task>)method.CreateDelegate(TypesHelper.FuncType(typeof(Task), typeof(T1), typeof(T2), typeof(T3), typeof(T4)));
+        _method = (Func<T1, T2, T3, T4, Task>)method.CreateDelegate(typeof(Func<T1, T2, T3, T4, Task>));
     }
 
     public Task InvokeAsync(T1 arg1, T2 arg2, T3 arg3, T4 arg4)
@@ -100,7 +100,7 @@ public sealed class ScriptAsyncActionMethod<T1, T2, T3, T4, T5>
     internal ScriptAsyncActionMethod(CompiledScript script, MethodInfo method)
     {
         _script = script;
-        _method = (Func<T1, T2, T3, T4, T5, Task>)method.CreateDelegate(TypesHelper.FuncType(typeof(Task), typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)));
+        _method = (Func<T1, T2, T3, T4, T5, Task>)method.CreateDelegate(typeof(Func<T1, T2, T3, T4, T5, Task>));
     }
 
     public Task InvokeAsync(T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5)
