@@ -218,4 +218,54 @@ public class GenericProxyTests
 
         Assert.Throws<ScriptInvocationException>(() => script.CreateActionMethod("Empty", "Missing"));
     }
+
+    [Fact]
+    public async Task ScriptObject_InvokeConvenienceMethods_CoverAllGenericCreateFamilies()
+    {
+        const string source = """
+            public class Ops
+            {
+                private int _value;
+                public void Set(int v) => _value = v;
+                public void AddAll(int a, int b, int c, int d, int e) => _value += a + b + c + d + e;
+                public int Get() => _value;
+                public int Combine(int a, int b) => a * b;
+                public async Task TouchAsync(int v) { await Task.Yield(); _value += v; }
+                public async Task<int> GetAsync(int x) { await Task.Yield(); return _value + x; }
+            }
+            """;
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("ops.scs", source);
+        var ops = script.CreateObject("Ops");
+
+        ops.InvokeAction("Set", 5);
+        ops.InvokeAction("AddAll", 1, 2, 3, 4, 5);
+        Assert.Equal(20, ops.InvokeFunc<int>("Get"));
+        Assert.Equal(6, ops.InvokeFunc<int, int, int>("Combine", 2, 3));
+        await ops.InvokeAsyncAction("TouchAsync", 10);
+        Assert.Equal(31, await ops.InvokeAsyncFunc<int, int>("GetAsync", 1));
+    }
+
+    [Fact]
+    public async Task ScriptObject_InvokeConvenienceMethods_SupportParameterlessCalls()
+    {
+        const string source = """
+            public class Pulse
+            {
+                private int _count;
+                public void Bump() => _count += 1;
+                public int Value() => _count;
+                public async Task BeatAsync() { await Task.Yield(); _count += 10; }
+                public async Task<int> ReadAsync() { await Task.Yield(); return _count; }
+            }
+            """;
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("pulse.scs", source);
+        var pulse = script.CreateObject("Pulse");
+
+        pulse.InvokeAction("Bump");
+        Assert.Equal(1, pulse.InvokeFunc<int>("Value"));
+        await pulse.InvokeAsyncAction("BeatAsync");
+        Assert.Equal(11, await pulse.InvokeAsyncFunc<int>("ReadAsync"));
+    }
 }

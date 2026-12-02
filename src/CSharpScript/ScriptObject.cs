@@ -365,9 +365,53 @@ public sealed class ScriptObject
         return created;
     }
 
-    public void InvokeActionMethod(string methodName) => CreateActionMethod(methodName).Invoke();
+    public void InvokeAction(string methodName) => CreateActionMethod(methodName).Invoke();
 
-    public void InvokeActionMethod<T>(string methodName, T arg) => CreateActionMethod<T>(methodName).Invoke(arg);
+    public void InvokeAction<T1>(string methodName, T1 arg1) => CreateActionMethod<T1>(methodName).Invoke(arg1);
+
+    public void InvokeAction<T1, T2>(string methodName, T1 arg1, T2 arg2) => CreateActionMethod<T1, T2>(methodName).Invoke(arg1, arg2);
+
+    public void InvokeAction<T1, T2, T3>(string methodName, T1 arg1, T2 arg2, T3 arg3) => CreateActionMethod<T1, T2, T3>(methodName).Invoke(arg1, arg2, arg3);
+
+    public void InvokeAction<T1, T2, T3, T4>(string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4) => CreateActionMethod<T1, T2, T3, T4>(methodName).Invoke(arg1, arg2, arg3, arg4);
+
+    public void InvokeAction<T1, T2, T3, T4, T5>(string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5) => CreateActionMethod<T1, T2, T3, T4, T5>(methodName).Invoke(arg1, arg2, arg3, arg4, arg5);
+
+    public TResult InvokeFunc<TResult>(string methodName) => CreateFuncMethod<TResult>(methodName).Invoke();
+
+    public TResult InvokeFunc<T1, TResult>(string methodName, T1 arg1) => CreateFuncMethod<T1, TResult>(methodName).Invoke(arg1);
+
+    public TResult InvokeFunc<T1, T2, TResult>(string methodName, T1 arg1, T2 arg2) => CreateFuncMethod<T1, T2, TResult>(methodName).Invoke(arg1, arg2);
+
+    public TResult InvokeFunc<T1, T2, T3, TResult>(string methodName, T1 arg1, T2 arg2, T3 arg3) => CreateFuncMethod<T1, T2, T3, TResult>(methodName).Invoke(arg1, arg2, arg3);
+
+    public TResult InvokeFunc<T1, T2, T3, T4, TResult>(string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4) => CreateFuncMethod<T1, T2, T3, T4, TResult>(methodName).Invoke(arg1, arg2, arg3, arg4);
+
+    public TResult InvokeFunc<T1, T2, T3, T4, T5, TResult>(string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5) => CreateFuncMethod<T1, T2, T3, T4, T5, TResult>(methodName).Invoke(arg1, arg2, arg3, arg4, arg5);
+
+    public Task InvokeAsyncAction(string methodName) => CreateAsyncActionMethod(methodName).InvokeAsync();
+
+    public Task InvokeAsyncAction<T1>(string methodName, T1 arg1) => CreateAsyncActionMethod<T1>(methodName).InvokeAsync(arg1);
+
+    public Task InvokeAsyncAction<T1, T2>(string methodName, T1 arg1, T2 arg2) => CreateAsyncActionMethod<T1, T2>(methodName).InvokeAsync(arg1, arg2);
+
+    public Task InvokeAsyncAction<T1, T2, T3>(string methodName, T1 arg1, T2 arg2, T3 arg3) => CreateAsyncActionMethod<T1, T2, T3>(methodName).InvokeAsync(arg1, arg2, arg3);
+
+    public Task InvokeAsyncAction<T1, T2, T3, T4>(string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4) => CreateAsyncActionMethod<T1, T2, T3, T4>(methodName).InvokeAsync(arg1, arg2, arg3, arg4);
+
+    public Task InvokeAsyncAction<T1, T2, T3, T4, T5>(string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5) => CreateAsyncActionMethod<T1, T2, T3, T4, T5>(methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5);
+
+    public Task<TResult> InvokeAsyncFunc<TResult>(string methodName) => CreateAsyncFuncMethod<TResult>(methodName).InvokeAsync();
+
+    public Task<TResult> InvokeAsyncFunc<T1, TResult>(string methodName, T1 arg1) => CreateAsyncFuncMethod<T1, TResult>(methodName).InvokeAsync(arg1);
+
+    public Task<TResult> InvokeAsyncFunc<T1, T2, TResult>(string methodName, T1 arg1, T2 arg2) => CreateAsyncFuncMethod<T1, T2, TResult>(methodName).InvokeAsync(arg1, arg2);
+
+    public Task<TResult> InvokeAsyncFunc<T1, T2, T3, TResult>(string methodName, T1 arg1, T2 arg2, T3 arg3) => CreateAsyncFuncMethod<T1, T2, T3, TResult>(methodName).InvokeAsync(arg1, arg2, arg3);
+
+    public Task<TResult> InvokeAsyncFunc<T1, T2, T3, T4, TResult>(string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4) => CreateAsyncFuncMethod<T1, T2, T3, T4, TResult>(methodName).InvokeAsync(arg1, arg2, arg3, arg4);
+
+    public Task<TResult> InvokeAsyncFunc<T1, T2, T3, T4, T5, TResult>(string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5) => CreateAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5);
 
     private static string CacheKey(string methodName, string kind, params Type[] types) =>
         $"{methodName}:{kind}:{string.Join(",", types.Select(type => type.FullName))}";

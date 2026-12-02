@@ -145,7 +145,16 @@ int next = counter.Invoke<int>("Next");     // 103
 ```csharp
 var add = counter.CreateActionMethod<int>("Add");
 add.Invoke(5);
-counter.InvokeActionMethod<int>("Add", 5);   // 等价的便捷写法
+counter.InvokeAction(5);   // 等价的便捷写法
+```
+
+`ScriptObject` 还提供与全部泛型 Create 方法一一对应的便捷调用，覆盖 0~5 个参数：
+
+```csharp
+counter.InvokeAction("Add", 5);                    // void 方法
+int sum = counter.InvokeFunc<int, int>("Combine", 2, 3);   // 有返回值
+await counter.InvokeAsyncAction("TouchAsync", 1);          // Task 方法
+int value = await counter.InvokeAsyncFunc<int>("ReadAsync"); // Task<TResult> 方法
 ```
 
 也可以把已有实例传给底层重载：
@@ -261,7 +270,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，85 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，87 个测试全部通过。
 
 ## 限制
 
