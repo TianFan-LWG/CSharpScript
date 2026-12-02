@@ -8,7 +8,7 @@ public class GenericProxyTests
     public void CreateActionMethod_InvokesStaticVoidMethod()
     {
         const string source = """
-            static class S
+            public static class S
             {
                 private static int _last;
                 public static void Set(int value) => _last = value;
@@ -27,7 +27,7 @@ public class GenericProxyTests
     [Fact]
     public void CreateActionMethod_SupportsSeveralParameters()
     {
-        const string source = "static class S { private static int _sum; public static void Add(int a, int b) => _sum = a + b; public static int GetSum() => _sum; }";
+        const string source = "public static class S { private static int _sum; public static void Add(int a, int b) => _sum = a + b; public static int GetSum() => _sum; }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("void.scs", source);
 
@@ -39,7 +39,7 @@ public class GenericProxyTests
     [Fact]
     public void CreateFuncMethod_ReturnsTypedResult()
     {
-        const string source = "static class Calc { public static int Add(int a, int b) => a + b; }";
+        const string source = "public static class Calc { public static int Add(int a, int b) => a + b; }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("func.scs", source);
 
@@ -51,7 +51,7 @@ public class GenericProxyTests
     [Fact]
     public void CreateFuncMethod_ResolvesOverloadByGenericTypes()
     {
-        const string source = "static class Ops { public static string Run(int x) => \"int\"; public static string Run(string x) => \"string\"; }";
+        const string source = "public static class Ops { public static string Run(int x) => \"int\"; public static string Run(string x) => \"string\"; }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("overload.scs", source);
 
@@ -62,7 +62,7 @@ public class GenericProxyTests
     [Fact]
     public async Task CreateAsyncActionMethod_AwaitsTask()
     {
-        const string source = "static class A { private static bool _done; public static async Task Mark() { await Task.Yield(); _done = true; } public static bool IsDone() => _done; }";
+        const string source = "public static class A { private static bool _done; public static async Task Mark() { await Task.Yield(); _done = true; } public static bool IsDone() => _done; }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("async-action.scs", source);
 
@@ -74,7 +74,7 @@ public class GenericProxyTests
     [Fact]
     public async Task CreateAsyncFuncMethod_ReturnsTaskResult()
     {
-        const string source = "static class A { public static async Task<int> GetAsync(int x) { await Task.Yield(); return x + 1; } }";
+        const string source = "public static class A { public static async Task<int> GetAsync(int x) { await Task.Yield(); return x + 1; } }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("async-func.scs", source);
 
@@ -86,7 +86,7 @@ public class GenericProxyTests
     [Fact]
     public void ScriptObject_CreateActionMethod_BindsInstanceDelegate()
     {
-        const string source = "class Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
+        const string source = "public class Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("counter.scs", source);
         var counter = script.CreateObject("Counter");
@@ -100,7 +100,7 @@ public class GenericProxyTests
     [Fact]
     public void ScriptObject_ActionProxyIsCached()
     {
-        const string source = "class Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
+        const string source = "public class Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("counter.scs", source);
         var counter = script.CreateObject("Counter");
@@ -115,7 +115,7 @@ public class GenericProxyTests
     public void ScriptObject_CreateActionMethod_SupportsFiveParameters()
     {
         const string source = """
-            class Bag
+            public class Bag
             {
                 public int Sum;
                 public void Fill(int a, int b, int c, int d, int e) => Sum = a + b + c + d + e;
@@ -133,7 +133,7 @@ public class GenericProxyTests
     [Fact]
     public void ScriptObject_CreateFuncMethod_ReturnsTypedResult()
     {
-        const string source = "class Calc { public int Add(int a, int b) => a + b; public string Name() => \"calc\"; }";
+        const string source = "public class Calc { public int Add(int a, int b) => a + b; public string Name() => \"calc\"; }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("inst-func.scs", source);
         var calc = script.CreateObject("Calc");
@@ -145,7 +145,7 @@ public class GenericProxyTests
     [Fact]
     public void ScriptObject_CreateFuncMethod_ResolvesOverloadByGenericTypes()
     {
-        const string source = "class Ops { public string Run(int x) => \"int\"; public string Run(string x) => \"string\"; }";
+        const string source = "public class Ops { public string Run(int x) => \"int\"; public string Run(string x) => \"string\"; }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("inst-overload.scs", source);
         var ops = script.CreateObject("Ops");
@@ -158,7 +158,7 @@ public class GenericProxyTests
     public async Task ScriptObject_CreateAsyncActionMethod_AwaitsTask()
     {
         const string source = """
-            class Worker
+            public class Worker
             {
                 private bool _done;
                 public async Task Mark() { await Task.Yield(); _done = true; }
@@ -171,13 +171,13 @@ public class GenericProxyTests
 
         await worker.CreateAsyncActionMethod("Mark").InvokeAsync();
 
-        Assert.True(worker.Get<bool>("_done"));
+        Assert.True(worker.Invoke<bool>("IsDone"));
     }
 
     [Fact]
     public async Task ScriptObject_CreateAsyncFuncMethod_ReturnsTaskResult()
     {
-        const string source = "class Worker { public async Task<int> GetAsync(int x) { await Task.Yield(); return x + 1; } }";
+        const string source = "public class Worker { public async Task<int> GetAsync(int x) { await Task.Yield(); return x + 1; } }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("inst-async-func.scs", source);
         var worker = script.CreateObject("Worker");
@@ -188,7 +188,7 @@ public class GenericProxyTests
     [Fact]
     public void ScriptObject_FuncAndAsyncProxiesAreCached()
     {
-        const string source = "class Calc { public void Log(int a) { } public int Add(int a) => a; public async Task<int> GetAsync(int x) => await Task.FromResult(x); }";
+        const string source = "public class Calc { public void Log(int a) { } public int Add(int a) => a; public async Task<int> GetAsync(int x) => await Task.FromResult(x); }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("inst-cache.scs", source);
         var calc = script.CreateObject("Calc");
@@ -202,7 +202,7 @@ public class GenericProxyTests
     public void DelegateProxy_ThrowsAfterDispose()
     {
         var engine = new ScriptEngine();
-        var script = engine.LoadSource("one.scs", "static class S { public static void Ping() { } }");
+        var script = engine.LoadSource("one.scs", "public static class S { public static void Ping() { } }");
         var ping = script.CreateActionMethod("S.Ping");
 
         engine.Dispose();
@@ -214,7 +214,7 @@ public class GenericProxyTests
     public void DelegateProxy_ThrowsWhenMethodMissing()
     {
         using var engine = new ScriptEngine();
-        using var script = engine.LoadSource("empty.scs", "static class Empty { }");
+        using var script = engine.LoadSource("empty.scs", "public static class Empty { }");
 
         Assert.Throws<ScriptInvocationException>(() => script.CreateActionMethod("Empty", "Missing"));
     }

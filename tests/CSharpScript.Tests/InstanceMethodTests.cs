@@ -30,7 +30,7 @@ public class InstanceMethodTests
     }
 
     [Fact]
-    public void ScriptObject_CanUseParameterizedConstructorAndRewrittenPrivateMembers()
+    public void ScriptObject_CanUseParameterizedConstructor()
     {
         using var engine = new ScriptEngine();
         using var script = LoadCounter(engine);
@@ -39,7 +39,19 @@ public class InstanceMethodTests
         Assert.Equal(10, counter.Get<int>("Value"));
         counter.Invoke("Add", 5);
 
-        Assert.Equal(15, counter.Get<int>("_value"));
+        Assert.Equal(15, counter.Get<int>("Value"));
+    }
+
+    [Fact]
+    public void ScriptObject_CannotAccessPrivateMembers()
+    {
+        using var engine = new ScriptEngine();
+        using var script = LoadCounter(engine);
+        var counter = script.CreateObject("Counter", 10);
+
+        Assert.Throws<Exceptions.ScriptInvocationException>(() => counter.Get("_value"));
+        Assert.Throws<Exceptions.ScriptInvocationException>(() => counter.Set("_value", 1));
+        Assert.Throws<Exceptions.ScriptInvocationException>(() => counter.Invoke("Advance", 1));
     }
 
     [Fact]
@@ -49,11 +61,9 @@ public class InstanceMethodTests
         using var script = LoadCounter(engine);
         var counter = script.CreateObject("Counter");
 
-        counter.Set("_value", 9);
         counter.Set("StepSize", 3);
 
-        Assert.Equal(9, counter.Get<int>("Value"));
-        Assert.Equal(12, counter.Invoke<int>("Next"));
+        Assert.Equal(3, counter.Invoke<int>("Next"));
     }
 
     [Fact]

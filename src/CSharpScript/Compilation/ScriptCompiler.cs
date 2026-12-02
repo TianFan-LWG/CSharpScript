@@ -1,7 +1,6 @@
 using System.Text;
 using CSharpScript.Exceptions;
 using CSharpScript.Importing;
-using CSharpScript.Rewriting;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -40,7 +39,6 @@ public sealed class ScriptCompiler
         }
 
         var parseOptions = new CSharpParseOptions(LanguageVersion.Preview);
-        var rewriter = new PublicSyntaxRewriter();
         var generatedTrees = new List<SyntaxTree>
         {
             CSharpSyntaxTree.ParseText(GlobalUsings, parseOptions, path: "CSharpScript.GlobalUsings.cs", encoding: Encoding.UTF8)
@@ -57,7 +55,7 @@ public sealed class ScriptCompiler
 
         var trees = generatedTrees
             .Concat(sourceList.Select(source => CSharpSyntaxTree.ParseText(
-                rewriter.Visit(CSharpSyntaxTree.ParseText(source.Text, parseOptions, path: source.Path).GetRoot())!.ToFullString(),
+                source.Text,
                 parseOptions,
                 path: source.Path,
                 encoding: Encoding.UTF8)))

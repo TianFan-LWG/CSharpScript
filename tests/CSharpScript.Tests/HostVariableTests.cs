@@ -11,12 +11,9 @@ public class HostVariableTests
         using var script = engine.LoadFile(Path.Combine(RepoPaths.Root, "samples/instance/main.scs"));
         var counter = script.CreateObject("Counter");
 
-        counter.Set("_value", 10);
         counter.Set("StepSize", 5);
 
-        Assert.Equal(10, counter.Get<int>("Value"));
-        Assert.Equal(15, counter.Invoke<int>("Next"));
-        Assert.Equal(15, counter.Get<int>("_value"));
+        Assert.Equal(5, counter.Invoke<int>("Next"));
     }
 
     [Fact]
@@ -38,7 +35,7 @@ public class HostVariableTests
         using var engine = new ScriptEngine(options);
         using var script = engine.LoadSource(
             "read.scs",
-            "static class Reader { public static int Read() => HostVars.Get<int>(\"seed\"); }");
+            "public static class Reader { public static int Read() => HostVars.Get<int>(\"seed\"); }");
 
         Assert.Equal(10, script.Invoke<int>("Reader.Read"));
     }
@@ -49,7 +46,7 @@ public class HostVariableTests
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource(
             "write.scs",
-            "static class Writer { public static void Write() => HostVars.Set(\"result\", 42); }");
+            "public static class Writer { public static void Write() => HostVars.Set(\"result\", 42); }");
 
         script.Invoke("Writer.Write");
 
@@ -64,7 +61,7 @@ public class HostVariableTests
         using var engine = new ScriptEngine(options);
         using var script = engine.LoadSource(
             "read.scs",
-            "static class Reader { public static int Read() => HostVars.Get<int>(\"seed\"); }");
+            "public static class Reader { public static int Read() => HostVars.Get<int>(\"seed\"); }");
 
         Assert.Equal(1, script.Invoke<int>("Reader.Read"));
         engine.SetHostVariable("seed", 100);
@@ -81,7 +78,7 @@ public class HostVariableTests
         using var engine = new ScriptEngine(options);
         using var script = engine.LoadSource(
             "mutate.scs",
-            "static class Mutator { public static int Bump() { var s = HostVars.Get<CSharpScript.Tests.HostState>(\"state\"); s.Increment(); s.Value += 1; return s.Value; } }");
+            "public static class Mutator { public static int Bump() { var s = HostVars.Get<CSharpScript.Tests.HostState>(\"state\"); s.Increment(); s.Value += 1; return s.Value; } }");
 
         var result = script.Invoke<int>("Mutator.Bump");
 
@@ -97,7 +94,7 @@ public class HostVariableTests
         using var engine = new ScriptEngine(options);
         using var script = engine.LoadSource(
             "arg.scs",
-            "static class Arg { public static int Bump(CSharpScript.Tests.HostState s) { s.Increment(); return s.Value; } }");
+            "public static class Arg { public static int Bump(CSharpScript.Tests.HostState s) { s.Increment(); return s.Value; } }");
         var state = new HostState();
 
         var result = script.Invoke<int>("Arg.Bump", state);
@@ -115,7 +112,7 @@ public class HostVariableTests
         secondOptions.HostVariables["seed"] = 2;
         using var firstEngine = new ScriptEngine(firstOptions);
         using var secondEngine = new ScriptEngine(secondOptions);
-        const string source = "static class Reader { public static int Read() => HostVars.Get<int>(\"seed\"); }";
+        const string source = "public static class Reader { public static int Read() => HostVars.Get<int>(\"seed\"); }";
         using var first = firstEngine.LoadSource("a.scs", source);
         using var second = secondEngine.LoadSource("b.scs", source);
 
@@ -129,7 +126,7 @@ public class HostVariableTests
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource(
             "missing.scs",
-            "static class Reader { public static int Read() => HostVars.Get<int>(\"missing\"); }");
+            "public static class Reader { public static int Read() => HostVars.Get<int>(\"missing\"); }");
 
         Assert.Throws<KeyNotFoundException>(() => script.Invoke<int>("Reader.Read"));
     }

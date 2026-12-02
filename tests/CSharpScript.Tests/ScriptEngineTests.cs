@@ -8,8 +8,8 @@ public class ScriptEngineTests
     public async Task LoadFileAsync_ResolvesImportsAndInvokesFunction()
     {
         using var temp = new TempDirectory();
-        temp.Write("lib.scs", "static class Lib { public static int Twice(int x) => x * 2; }");
-        var main = temp.Write("main.scs", "import \"lib.scs\";\nstatic class App { public static int Run(int x) => Lib.Twice(x) + 1; }");
+        temp.Write("lib.scs", "public static class Lib { public static int Twice(int x) => x * 2; }");
+        var main = temp.Write("main.scs", "import \"lib.scs\";\npublic static class App { public static int Run(int x) => Lib.Twice(x) + 1; }");
 
         using var engine = new ScriptEngine();
         using var script = await engine.LoadFileAsync(main);
@@ -22,12 +22,12 @@ public class ScriptEngineTests
     public async Task LoadSourceAsync_UsesBaseDirectoryForImports()
     {
         using var temp = new TempDirectory();
-        temp.Write("lib.scs", "static class Lib { public static int Value => 42; }");
+        temp.Write("lib.scs", "public static class Lib { public static int Value => 42; }");
 
         using var engine = new ScriptEngine();
         using var script = await engine.LoadSourceAsync(
             "memory.scs",
-            "import \"lib.scs\";\nstatic class App { public static int Get() => Lib.Value; }",
+            "import \"lib.scs\";\npublic static class App { public static int Get() => Lib.Value; }",
             temp.Path);
 
         Assert.Equal(42, script.Invoke<int>("App.Get"));
@@ -37,7 +37,7 @@ public class ScriptEngineTests
     public void CreateObject_CallsInstanceMethodOnExplicitObject()
     {
         using var engine = new ScriptEngine();
-        using var script = engine.LoadSource("counter.scs", "class Counter { private int _value; public int Next() => ++_value; }");
+        using var script = engine.LoadSource("counter.scs", "public class Counter { private int _value; public int Next() => ++_value; }");
         var counter = script.CreateObject("Counter");
 
         Assert.Equal(1, counter.Invoke<int>("Next"));
@@ -50,7 +50,7 @@ public class ScriptEngineTests
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource(
             "async.scs",
-            "static class AsyncLib { public static async Task<int> AddAsync(int x) { await Task.Yield(); return x + 1; } }");
+            "public static class AsyncLib { public static async Task<int> AddAsync(int x) { await Task.Yield(); return x + 1; } }");
 
         Assert.Equal(42, await script.InvokeAsync<int>("AsyncLib.AddAsync", 41));
     }
@@ -59,7 +59,7 @@ public class ScriptEngineTests
     public void CreateMethod_ReturnsProxyForStaticMethod()
     {
         using var engine = new ScriptEngine();
-        using var script = engine.LoadSource("math.scs", "static class MathLib { public static int Add(int a, int b) => a + b; }");
+        using var script = engine.LoadSource("math.scs", "public static class MathLib { public static int Add(int a, int b) => a + b; }");
 
         var add = engine.CreateMethod(script, "MathLib.Add");
 
@@ -72,7 +72,7 @@ public class ScriptEngineTests
     public void Invoke_RethrowsScriptException()
     {
         using var engine = new ScriptEngine();
-        using var script = engine.LoadSource("boom.scs", "static class Boom { public static void Fail() => throw new InvalidOperationException(\"boom\"); }");
+        using var script = engine.LoadSource("boom.scs", "public static class Boom { public static void Fail() => throw new InvalidOperationException(\"boom\"); }");
 
         var exception = Assert.Throws<InvalidOperationException>(() => script.Invoke("Boom.Fail"));
 
@@ -83,7 +83,7 @@ public class ScriptEngineTests
     public void Invoke_ThrowsWhenFunctionMissing()
     {
         using var engine = new ScriptEngine();
-        using var script = engine.LoadSource("empty.scs", "static class Empty { }");
+        using var script = engine.LoadSource("empty.scs", "public static class Empty { }");
 
         var exception = Assert.Throws<ScriptInvocationException>(() => script.Invoke<int>("Empty.Missing"));
 
@@ -94,7 +94,7 @@ public class ScriptEngineTests
     public void Invoke_ThrowsWhenQualifiedNameMissingSeparator()
     {
         using var engine = new ScriptEngine();
-        using var script = engine.LoadSource("one.scs", "static class One { public static int Value => 1; }");
+        using var script = engine.LoadSource("one.scs", "public static class One { public static int Value => 1; }");
 
         Assert.Throws<ScriptInvocationException>(() => script.Invoke<int>("Value"));
     }
@@ -103,19 +103,19 @@ public class ScriptEngineTests
     public void Dispose_InvalidatesScripts()
     {
         var engine = new ScriptEngine();
-        var script = engine.LoadSource("one.scs", "static class One { public static int Get() => 1; }");
+        var script = engine.LoadSource("one.scs", "public static class One { public static int Get() => 1; }");
 
         engine.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => script.Invoke<int>("One.Get"));
-        Assert.Throws<ObjectDisposedException>(() => engine.LoadSource("two.scs", "static class Two { }"));
+        Assert.Throws<ObjectDisposedException>(() => engine.LoadSource("two.scs", "public static class Two { }"));
     }
 
     [Fact]
     public void Invoke_IsThreadSafe()
     {
         using var engine = new ScriptEngine();
-        using var script = engine.LoadSource("sum.scs", "static class Sum { public static int One(int x) => x + 1; }");
+        using var script = engine.LoadSource("sum.scs", "public static class Sum { public static int One(int x) => x + 1; }");
 
         Parallel.For(0, 200, i => Assert.Equal(i + 1, script.Invoke<int>("Sum.One", i)));
     }
@@ -124,8 +124,8 @@ public class ScriptEngineTests
     public void Options_SearchPathsAndExtraAssembliesAreUsed()
     {
         using var temp = new TempDirectory();
-        var library = temp.Write("shared/lib.scs", "static class Lib { public static string Name => typeof(CSharpScript.Tests.ScriptEngineTests).Name; }");
-        var entry = temp.Write("app/main.scs", "import \"lib.scs\";\nstatic class App { public static string Get() => Lib.Name; }");
+        var library = temp.Write("shared/lib.scs", "public static class Lib { public static string Name => typeof(CSharpScript.Tests.ScriptEngineTests).Name; }");
+        var entry = temp.Write("app/main.scs", "import \"lib.scs\";\npublic static class App { public static string Get() => Lib.Name; }");
         var options = new ScriptEngineOptions();
         options.SearchPaths.Add(Path.GetDirectoryName(library)!);
         options.ExtraAssemblies.Add(typeof(ScriptEngineTests).Assembly);

@@ -5,25 +5,25 @@
 .gitignore[FG4T]: F:忽略构建产物与本地 IDE 文件 | R:- | A:忽略 bin、obj、artifacts、TestResults、.vs、.idea 以及 user/suo/log 与 .DS_Store | S:-
 AGENTS.md[FS6S]: F:向 Agent 说明 AOCI 仓库认知层的使用约定 | R:- | A:说明索引读写工具、上下文压缩恢复要求、维护调用时机与任务收尾规则；正文由 aoci init 生成并置于 aoci 标记区块内 | S:-
 CSharpScript.slnx[FV5T]: F:定义解决方案中的项目分组 | R:code:src/CSharpScript/CSharpScript.csproj,code:src/CSharpScript.Cli/CSharpScript.Cli.csproj | A:用 /src/ 与 /tests/ 两个文件夹组织核心库、CLI 与测试项目 | S:-
-README.md[SG7M]: F:项目对外说明与宿主使用入口 | R:code:docs/设计文档.md | A:列出特性、目录结构、import 与调用示例、主要 API、命令行用法、限制以及构建测试命令 | S:-
+README.md[SG7M]: F:项目对外说明与宿主使用入口 | R:code:docs/设计文档.md | A:列出特性、标准 C# 访问修饰符语义、目录结构、import 与调用示例、ScriptObject 公开成员读写、主要 API、命令行用法、限制以及构建测试命令 | S:-
 global.json[FV6T]: F:固定项目使用的 .NET SDK 版本 | R:- | A:指定 SDK 10.0.201，rollForward 为 latestPatch | S:构建与测试依赖该 SDK 版本，环境缺少时会阻止工具链还原
 需求文档.md[SB5T]: F:项目需求基线，列出脚本语言的设计目标 | R:code:docs/设计文档.md | A:描述现有脚本语言与 C# 交互的类型转换、内存管理和虚拟机痛点；列出基于 net10、复用 C# 语法与类型系统、import 关键字与宿主 API 等目标 | S:-
 
 ===/<repository>/docs/===
-设计文档.md[SG7M]: F:记录脚本语言的设计方案与实现取舍 | R:code:需求文档.md | A:说明 Roslyn 源码级编译、import 与访问修饰符重写流程、宿主 API、泛型委托代理动机、阶段划分与验证标准 | S:-
+设计文档.md[SG7M]: F:记录脚本语言的设计方案与实现取舍 | R:code:需求文档.md | A:说明 Roslyn 源码级编译、import、C# 原生访问修饰符语义、宿主 API、泛型委托代理动机、阶段划分与验证标准 | S:-
 
 ===/<repository>/samples/basic/===
-main.scs[EG4T]: F:基础导入示例的入口脚本 | R:code:samples/basic/math.scs | A:通过 import 引入 math.scs，暴露 BasicSample.Add，返回 MathLib.Twice(a) 加 b | S:-
-math.scs[CG4T]: F:基础示例中的数学库脚本 | R:code:samples/basic/main.scs | A:提供私有静态方法 Twice，编译后由宿主以公开成员访问 | S:-
+main.scs[EG4T]: F:基础导入示例的入口脚本 | R:code:samples/basic/math.scs | A:通过 import 引入 math.scs，public static class BasicSample 暴露 public Add，返回 MathLib.Twice(a) 加 b | S:-
+math.scs[CG4T]: F:基础示例中的数学库脚本 | R:code:samples/basic/main.scs | A:public static class MathLib 提供公开静态方法 Twice，供入口脚本与宿主直接调用 | S:-
 
 ===/<repository>/samples/features/===
-main.scs[EG4T]: F:展示泛型、委托、事件与异步的脚本示例 | R:- | A:Features 暴露 Generic、Delegate、Event、Async；Publisher 展示事件订阅与触发 | S:-
+main.scs[EG4T]: F:展示泛型、委托、事件与异步的脚本示例 | R:- | A:public static class Features 暴露 Generic、Delegate、Event、Async；Publisher 以 public event Changed 展示跨类事件订阅与触发 | S:-
 
 ===/<repository>/samples/host-variables/===
-main.scs[ED4T]: F:演示脚本通过 HostVars 读写宿主变量 | R:- | A:HostVarsSample.Run 先 Set fromScript 为 7，再 Get<int> 返回该值 | S:-
+main.scs[ED4T]: F:演示脚本通过 HostVars 读写宿主变量 | R:- | A:public static class HostVarsSample.Run 先 Set fromScript 为 7，再 Get<int> 返回该值 | S:-
 
 ===/<repository>/samples/instance/===
-main.scs[ED4T]: F:演示脚本类实例与成员读写 | R:- | A:Counter 提供重载构造、私有字段、属性与 Add/Next；InstanceSample.Run 创建实例并返回 Value | S:-
+main.scs[ED4T]: F:演示脚本类实例与成员读写 | R:- | A:public class Counter 提供重载构造、私有字段 _value、公开属性 Value 与 StepSize 以及 Add/Next 方法；InstanceSample.Run 创建实例并返回 Value | S:-
 
 ===/<repository>/src/CSharpScript.Cli/===
 CSharpScript.Cli.csproj[FV5T]: F:CLI 可执行项目配置 | R:code:src/CSharpScript/CSharpScript.csproj | A:net10.0 控制台应用，启用隐式 using 与可空引用，并引用核心库 | S:-
@@ -52,7 +52,7 @@ ScriptObjectFuncMethod.cs[AG7S]: F:绑定到具体脚本对象实例的强类型
 
 ===/<repository>/src/CSharpScript/Compilation/===
 LoadedScriptAssembly.cs[RR7T]: F:封装已编译脚本程序集与其可卸载加载上下文 | R:code:src/CSharpScript/Compilation/ScriptCompiler.cs,code:src/CSharpScript/Compilation/ScriptLoadContext.cs | A:内部从内存 PE 与符号流加载程序集，暴露 Assembly 与 Name，Dispose 时卸载上下文 | S:Dispose 用 Interlocked.Exchange 置空上下文，重复调用只卸载一次
-ScriptCompiler.cs[RG9S]: F:把脚本文档编译为可加载的内存程序集 | R:code:src/CSharpScript/Compilation/LoadedScriptAssembly.cs,code:src/CSharpScript/Preprocessing/SourcePreprocessor.cs,code:src/CSharpScript/Rewriting/PublicSyntaxRewriter.cs,code:src/CSharpScript/Exceptions/ScriptCompilationException.cs,code:src/CSharpScript/Importing/ScriptSource.cs | A:注入全局 using 与 HostVars 桥接树；对每个来源重写访问修饰符后放入同一次 CSharpCompilation；含顶层语句时输出控制台程序否则 DLL；引用 TPA 与附加引用；失败抛出诊断异常 | S:HostVars 是注入的保留类型名，脚本重复定义会冲突；LanguageVersion.Preview、nullable 关闭、确定性并发 Release 编译均为固定设置
+ScriptCompiler.cs[RG9S]: F:把脚本文档编译为可加载的内存程序集 | R:code:src/CSharpScript/Compilation/LoadedScriptAssembly.cs,code:src/CSharpScript/Preprocessing/SourcePreprocessor.cs,code:src/CSharpScript/Exceptions/ScriptCompilationException.cs,code:src/CSharpScript/Importing/ScriptSource.cs | A:注入全局 using 与 HostVars 桥接树；每个来源按原义解析为独立语法树放入同一次 CSharpCompilation，不改写访问修饰符；含顶层语句时输出控制台程序否则 DLL；引用 TPA 与附加引用；失败抛出诊断异常 | S:HostVars 是注入的保留类型名，脚本重复定义会冲突；LanguageVersion.Preview、nullable 关闭、确定性并发 Release 编译均为固定设置
 ScriptLoadContext.cs[RR7T]: F:为脚本程序集提供可卸载加载上下文 | R:code:src/CSharpScript/Compilation/LoadedScriptAssembly.cs | A:继承 AssemblyLoadContext，构造时启用 isCollectible | S:Load 始终返回 null，程序集只从内存流加载，不会自动解析外部程序集依赖
 
 ===/<repository>/src/CSharpScript/Exceptions/===
@@ -69,5 +69,3 @@ ImportStatement.cs[CG4T]: F:记录一条 import 语句的路径与位置 | R:cod
 PreprocessResult.cs[CG4T]: F:封装预处理后的源码与导入语句集合 | R:code:src/CSharpScript/Preprocessing/SourcePreprocessor.cs | A:不可变 record，Source 为剔除 import 后保留行列的文本，Imports 为发现的导入列表 | S:-
 SourcePreprocessor.cs[KG9M]: F:词法扫描脚本文本，提取 import 并保留行列 | R:code:src/CSharpScript/Preprocessing/PreprocessResult.cs,code:src/CSharpScript/Importing/ImportResolver.cs | A:逐字符扫描，跳过行注释、块注释、普通与逐字与原始字符串及字符字面量；识别 import 加字符串路径加分号，把语句替换为等长空白并跟踪行列 | S:仅识别字符串字面量路径，转义支持 n、r、t、0；未闭合或非字符串路径按普通标识符处理，不会被报错
 
-===/<repository>/src/CSharpScript/Rewriting/===
-PublicSyntaxRewriter.cs[AG7T]: F:重写语法树移除访问修饰符使脚本成员全部公开 | R:code:ScriptCompiler.cs | A:继承 CSharpSyntaxRewriter，对成员声明去除 private、protected、internal、file 并补 public；跳过全局语句、命名空间、枚举成员、析构函数、静态构造与显式接口实现；保留前导 trivia 保证诊断位置 | S:静态构造与显式接口实现保持原可访问性，避免破坏接口语义与 CLR 规则

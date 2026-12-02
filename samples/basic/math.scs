@@ -1,4 +1,4 @@
-static class MathLib
+public static class MathLib
 {
-    private static int Twice(int value) => value * 2;
+    public static int Twice(int value) => value * 2;
 }

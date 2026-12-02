@@ -1,4 +1,4 @@
-static class Features
+public static class Features
 {
     public static int Generic() => Identity(7);
 
@@ -28,7 +28,7 @@ static class Features
 
 class Publisher
 {
-    private event Action? Changed;
+    public event Action? Changed;
 
     public void Raise() => Changed?.Invoke();
 }

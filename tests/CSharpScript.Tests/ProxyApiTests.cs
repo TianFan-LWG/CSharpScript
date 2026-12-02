@@ -8,8 +8,8 @@ public class ProxyApiTests
     public void SameNamedStaticMethodsAreDistinguishedByClassName()
     {
         const string source = """
-            static class Alpha { public static int Value() => 1; }
-            static class Beta { public static int Value() => 2; }
+            public static class Alpha { public static int Value() => 1; }
+            public static class Beta { public static int Value() => 2; }
             """;
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("duplicate.scs", source);
@@ -27,8 +27,8 @@ public class ProxyApiTests
     public void SameNamedInstanceMethodsUseTheirOwnObjects()
     {
         const string source = """
-            class Left { private int _value; public int Bump() => ++_value; }
-            class Right { private int _value; public int Bump() => _value += 10; }
+            public class Left { private int _value; public int Bump() => ++_value; }
+            public class Right { private int _value; public int Bump() => _value += 10; }
             """;
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("duplicate.scs", source);
@@ -43,7 +43,7 @@ public class ProxyApiTests
     [Fact]
     public void OverloadsCanBeDisambiguatedByParameterTypes()
     {
-        const string source = "static class Ops { public static string Run(int x) => \"int\"; public static string Run(string x) => \"string\"; }";
+        const string source = "public static class Ops { public static string Run(int x) => \"int\"; public static string Run(string x) => \"string\"; }";
         using var engine = new ScriptEngine();
         using var script = engine.LoadSource("overload.scs", source);
 
@@ -59,7 +59,7 @@ public class ProxyApiTests
     public void ProxyIsInvalidatedWithScript()
     {
         var engine = new ScriptEngine();
-        var script = engine.LoadSource("one.scs", "static class One { public static int Get() => 1; }");
+        var script = engine.LoadSource("one.scs", "public static class One { public static int Get() => 1; }");
         var method = script.CreateMethod("One.Get");
 
         engine.Dispose();

@@ -6,7 +6,7 @@
 
 - 直接使用 C# 语法与语言特性：泛型、委托、事件、async/await、记录、模式匹配等。
 - 脚本与宿主之间传递的是普通 CLR 对象，无需类型转换层。
-- 脚本内所有声明自动公开，包括 `private` 成员，宿主可直接调用。
+- 访问修饰符遵循标准 C# 语义：宿主可调用的成员显式声明 `public`；`private` 等非公开成员只在脚本内部可见。
 - 新增 `import` 指令导入脚本文件；引用 C# 命名空间仍用 `using`。
 - 提供显式静态/实例调用 API 和 `ScriptMethod` / `ScriptObject` 代理，方法归属明确，不会误匹配同名方法。
 - 提供泛型委托代理：`CreateActionMethod` / `CreateFuncMethod` 等用 `typeof(T)` 精确查找、`CreateDelegate` 直接调用，绕开反射与装箱。
@@ -15,7 +15,7 @@
 ## 目录结构
 
 ```text
-src/CSharpScript/         核心库：预处理、导入解析、重写、编译、宿主 API
+src/CSharpScript/         核心库：预处理、导入解析、编译、宿主 API
 src/CSharpScript.Cli/     命令行加载器
 tests/CSharpScript.Tests/ xUnit 单元测试与集成测试
 samples/                  示例脚本
@@ -29,9 +29,9 @@ docs/设计文档.md           设计方案
 `samples/basic/math.scs`：
 
 ```csharp
-static class MathLib
+public static class MathLib
 {
-    private static int Twice(int value) => value * 2;
+    public static int Twice(int value) => value * 2;
 }
 ```
 
@@ -40,7 +40,7 @@ static class MathLib
 ```csharp
 import "math.scs";
 
-static class BasicSample
+public static class BasicSample
 {
     public static int Add(int a, int b) => MathLib.Twice(a) + b;
 }
@@ -132,12 +132,12 @@ counter.Invoke("Add", 5);
 int value = counter.Get<int>("Value");              // 15
 ```
 
-`ScriptObject` 同时封装成员读写，脚本中所有声明编译后都是公开的，原 `private` 字段/方法也可访问：
+`ScriptObject` 同时封装公开成员读写，只有脚本中声明为 `public` 的字段、属性和方法可被宿主访问；`private` 成员与普通 C# 一样仅在脚本内部可见，访问会抛出 `ScriptInvocationException`：
 
 ```csharp
-counter.Set("_value", 100);                 // 写私有字段
-counter.Set("StepSize", 3);                 // 写可设置属性
+counter.Set("StepSize", 100);               // 写公开属性
 int next = counter.Invoke<int>("Next");     // 103
+// counter.Set("_value", 1);                // 私有字段不可访问，抛 ScriptInvocationException
 ```
 
 实例方法同样可绑定为泛型委托代理，委托会绑定到该 `ScriptObject` 持有的实例，重复创建会命中缓存：
@@ -261,11 +261,12 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，86 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，85 个测试全部通过。
 
 ## 限制
 
 - 脚本在进程内以完全信任运行，不提供沙箱或权限隔离，只应加载可信来源。
+- 宿主只能访问脚本中声明为 `public` 的类型成员；未显式修饰的声明按 C# 默认可访问性处理（顶层类型 `internal`、类成员 `private`）。
 - 首期不支持热重载、调试器集成、动态 NuGet 引用。
 - 导入脚本建议只包含类型声明；顶层语句仅用于入口脚本，同一次编译中只能有一个脚本使用顶层语句。
 

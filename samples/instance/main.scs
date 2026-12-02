@@ -1,4 +1,4 @@
-class Counter
+public class Counter
 {
     private int _value;
 
@@ -22,7 +22,7 @@ class Counter
     public int Add(int step) => Advance(step);
 }
 
-static class InstanceSample
+public static class InstanceSample
 {
     public static int Run()
     {

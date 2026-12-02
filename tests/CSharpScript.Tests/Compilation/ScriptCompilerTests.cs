@@ -10,7 +10,7 @@ public class ScriptCompilerTests
     [Fact]
     public void Compile_LoadsAssemblyAndInvokesStaticMethod()
     {
-        using var loaded = Compile(("main.scs", "static class Calc { public static int Add(int a, int b) => a + b; }"));
+        using var loaded = Compile(("main.scs", "public static class Calc { public static int Add(int a, int b) => a + b; }"));
 
         var calc = loaded.Assembly.GetType("Calc")!;
         var result = calc.GetMethod("Add")!.Invoke(null, [2, 3]);
@@ -22,7 +22,7 @@ public class ScriptCompilerTests
     [Fact]
     public void Compile_SupportsGenericMethods()
     {
-        using var loaded = Compile(("main.scs", "static class Generic { public static T Echo<T>(T value) => value; }"));
+        using var loaded = Compile(("main.scs", "public static class Generic { public static T Echo<T>(T value) => value; }"));
 
         var method = loaded.Assembly.GetType("Generic")!.GetMethod("Echo")!.MakeGenericMethod(typeof(string));
 
@@ -32,7 +32,7 @@ public class ScriptCompilerTests
     [Fact]
     public void Compile_SupportsDelegates()
     {
-        const string source = "static class Ops { public static int Apply(Func<int, int> f, int x) => f(x); }";
+        const string source = "public static class Ops { public static int Apply(Func<int, int> f, int x) => f(x); }";
 
         using var loaded = Compile(("main.scs", source));
         var method = loaded.Assembly.GetType("Ops")!.GetMethod("Apply")!;
@@ -46,7 +46,7 @@ public class ScriptCompilerTests
     public void Compile_SupportsEvents()
     {
         const string source = """
-            class Publisher
+            public class Publisher
             {
                 public event Action? Changed;
                 public void Raise() => Changed?.Invoke();
@@ -68,7 +68,7 @@ public class ScriptCompilerTests
     [Fact]
     public async Task Compile_SupportsAsyncMethods()
     {
-        const string source = "static class AsyncLib { public static async Task<int> AddAsync(int x) { await Task.Yield(); return x + 1; } }";
+        const string source = "public static class AsyncLib { public static async Task<int> AddAsync(int x) { await Task.Yield(); return x + 1; } }";
 
         using var loaded = Compile(("main.scs", source));
         var method = loaded.Assembly.GetType("AsyncLib")!.GetMethod("AddAsync")!;
@@ -101,7 +101,7 @@ public class ScriptCompilerTests
     {
         var compiler = new CSharpScript.Compilation.ScriptCompiler(
             [MetadataReference.CreateFromFile(typeof(ScriptCompilerTests).Assembly.Location)]);
-        var source = new ScriptSource("main.scs", "static class Probe { public static string Name => typeof(CSharpScript.Tests.Compilation.ScriptCompilerTests).Name; }");
+        var source = new ScriptSource("main.scs", "public static class Probe { public static string Name => typeof(CSharpScript.Tests.Compilation.ScriptCompilerTests).Name; }");
 
         using var loaded = compiler.Compile([source], "WithReferenceTest");
 

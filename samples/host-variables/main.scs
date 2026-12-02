@@ -1,4 +1,4 @@
-static class HostVarsSample
+public static class HostVarsSample
 {
     public static int Run()
     {

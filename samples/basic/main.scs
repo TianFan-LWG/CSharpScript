@@ -1,6 +1,6 @@
 import "math.scs";
 
-static class BasicSample
+public static class BasicSample
 {
     public static int Add(int a, int b) => MathLib.Twice(a) + b;
 }
