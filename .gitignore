@@ -8,3 +8,4 @@ TestResults/
 *.suo
 *.log
 .DS_Store
+analysis/
