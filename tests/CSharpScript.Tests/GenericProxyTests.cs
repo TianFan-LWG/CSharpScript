@@ -341,4 +341,43 @@ public class GenericProxyTests
 
         Assert.Equal(7, counter.Get<int>("Value"));
     }
+
+    [Fact]
+    public void ScriptObject_MemberAccessorsStayIndependentAcrossInstances()
+    {
+        const string source = """
+            public class Store
+            {
+                public int Count { get; set; }
+                public string Name { get; set; } = "init";
+            }
+            """;
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("store-open.scs", source);
+        var first = script.CreateObject("Store");
+        var second = script.CreateObject("Store");
+
+        first.Set("Count", 3);
+        first.Set("Name", "first");
+        second.Set("Count", 7);
+        second.Set("Name", "second");
+
+        Assert.Equal(3, first.Get<int>("Count"));
+        Assert.Equal("first", first.Get<string>("Name"));
+        Assert.Equal(7, second.Get<int>("Count"));
+        Assert.Equal("second", second.Get<string>("Name"));
+    }
+
+    [Fact]
+    public void ScriptObject_ValueTypePropertyFallsBackToClosedDelegate()
+    {
+        const string source = "public struct Box { public int V { get; set; } }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("box-struct.scs", source);
+        var box = script.CreateObject("Box");
+
+        box.Set("V", 5);
+
+        Assert.Equal(5, box.Get<int>("V"));
+    }
 }
