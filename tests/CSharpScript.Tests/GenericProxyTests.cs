@@ -305,4 +305,40 @@ public class GenericProxyTests
         Assert.Throws<ScriptInvocationException>(() => store.Set("Hidden", 1));
         Assert.Throws<ScriptInvocationException>(() => store.Set("Missing", 1));
     }
+
+    [Fact]
+    public void ScriptObjectFuncHelper_CachesOpenDelegateAcrossInstances()
+    {
+        const string source = "public class Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("counter-open.scs", source);
+        var first = script.CreateObject("Counter");
+        var second = script.CreateObject("Counter");
+
+        var method = script.Assembly.GetType("Counter")!.GetMethod("Add")!;
+        var open = ScriptObjectFuncHelper.GetOrCreateAction<int>(method);
+
+        Assert.NotNull(open);
+        Assert.Same(open, ScriptObjectFuncHelper.GetOrCreateAction<int>(method));
+
+        open!.Invoke(first.Instance, 3);
+        open.Invoke(second.Instance, 5);
+
+        Assert.Equal(3, first.Get<int>("Value"));
+        Assert.Equal(5, second.Get<int>("Value"));
+    }
+
+    [Fact]
+    public void ScriptObject_ValueTypeInstanceFallsBackToClosedDelegate()
+    {
+        const string source = "public struct Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("counter-struct.scs", source);
+        var counter = script.CreateObject("Counter");
+
+        counter.InvokeAction<int>("Add", 5);
+        counter.InvokeAction<int>("Add", 2);
+
+        Assert.Equal(7, counter.Get<int>("Value"));
+    }
 }

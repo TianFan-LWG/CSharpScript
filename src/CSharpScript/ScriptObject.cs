@@ -67,7 +67,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectActionMethod(this, Script.FindInstanceMethod(Instance, methodName, 0));
+        var method = Script.FindInstanceMethod(Instance, methodName, 0);
+        var open = ScriptObjectFuncHelper.GetOrCreateAction(method);
+        var created = open is not null
+            ? new ScriptObjectActionMethod(this, open)
+            : new ScriptObjectActionMethod(this, method);
         _actions[key] = created;
         return created;
     }
@@ -80,8 +84,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectActionMethod<T1>(
-            this, Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAction<T1>(method);
+        var created = open is not null
+            ? new ScriptObjectActionMethod<T1>(this, open)
+            : new ScriptObjectActionMethod<T1>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -94,8 +101,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectActionMethod<T1, T2>(
-            this, Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAction<T1, T2>(method);
+        var created = open is not null
+            ? new ScriptObjectActionMethod<T1, T2>(this, open)
+            : new ScriptObjectActionMethod<T1, T2>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -108,8 +118,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectActionMethod<T1, T2, T3>(
-            this, Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAction<T1, T2, T3>(method);
+        var created = open is not null
+            ? new ScriptObjectActionMethod<T1, T2, T3>(this, open)
+            : new ScriptObjectActionMethod<T1, T2, T3>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -122,8 +135,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectActionMethod<T1, T2, T3, T4>(
-            this, Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAction<T1, T2, T3, T4>(method);
+        var created = open is not null
+            ? new ScriptObjectActionMethod<T1, T2, T3, T4>(this, open)
+            : new ScriptObjectActionMethod<T1, T2, T3, T4>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -136,8 +152,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectActionMethod<T1, T2, T3, T4, T5>(
-            this, Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAction<T1, T2, T3, T4, T5>(method);
+        var created = open is not null
+            ? new ScriptObjectActionMethod<T1, T2, T3, T4, T5>(this, open)
+            : new ScriptObjectActionMethod<T1, T2, T3, T4, T5>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -150,8 +169,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectFuncMethod<TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 0));
+        var method = Script.FindInstanceMethod(Instance, methodName, 0);
+        var open = ScriptObjectFuncHelper.GetOrCreateFunc<TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectFuncMethod<TResult>(this, open)
+            : new ScriptObjectFuncMethod<TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -164,8 +186,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectFuncMethod<T1, TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateFunc<T1, TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectFuncMethod<T1, TResult>(this, open)
+            : new ScriptObjectFuncMethod<T1, TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -178,8 +203,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectFuncMethod<T1, T2, TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateFunc<T1, T2, TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectFuncMethod<T1, T2, TResult>(this, open)
+            : new ScriptObjectFuncMethod<T1, T2, TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -192,8 +220,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectFuncMethod<T1, T2, T3, TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateFunc<T1, T2, T3, TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectFuncMethod<T1, T2, T3, TResult>(this, open)
+            : new ScriptObjectFuncMethod<T1, T2, T3, TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -206,8 +237,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateFunc<T1, T2, T3, T4, TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>(this, open)
+            : new ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -220,8 +254,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateFunc<T1, T2, T3, T4, T5, TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open)
+            : new ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -234,7 +271,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectAsyncActionMethod(this, Script.FindInstanceMethod(Instance, methodName, 0));
+        var method = Script.FindInstanceMethod(Instance, methodName, 0);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncAction(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncActionMethod(this, open)
+            : new ScriptObjectAsyncActionMethod(this, method);
         _actions[key] = created;
         return created;
     }
@@ -247,8 +288,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectAsyncActionMethod<T1>(
-            this, Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncAction<T1>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncActionMethod<T1>(this, open)
+            : new ScriptObjectAsyncActionMethod<T1>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -261,8 +305,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectAsyncActionMethod<T1, T2>(
-            this, Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncAction<T1, T2>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncActionMethod<T1, T2>(this, open)
+            : new ScriptObjectAsyncActionMethod<T1, T2>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -275,8 +322,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectAsyncActionMethod<T1, T2, T3>(
-            this, Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncAction<T1, T2, T3>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncActionMethod<T1, T2, T3>(this, open)
+            : new ScriptObjectAsyncActionMethod<T1, T2, T3>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -289,8 +339,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectAsyncActionMethod<T1, T2, T3, T4>(
-            this, Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncAction<T1, T2, T3, T4>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncActionMethod<T1, T2, T3, T4>(this, open)
+            : new ScriptObjectAsyncActionMethod<T1, T2, T3, T4>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -303,8 +356,11 @@ public sealed class ScriptObject
             return action;
         }
 
-        var created = new ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>(
-            this, Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncAction<T1, T2, T3, T4, T5>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>(this, open)
+            : new ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -317,8 +373,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectAsyncFuncMethod<TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 0));
+        var method = Script.FindInstanceMethod(Instance, methodName, 0);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncFunc<TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncFuncMethod<TResult>(this, open)
+            : new ScriptObjectAsyncFuncMethod<TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -331,8 +390,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectAsyncFuncMethod<T1, TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncFunc<T1, TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncFuncMethod<T1, TResult>(this, open)
+            : new ScriptObjectAsyncFuncMethod<T1, TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -345,8 +407,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectAsyncFuncMethod<T1, T2, TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncFunc<T1, T2, TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncFuncMethod<T1, T2, TResult>(this, open)
+            : new ScriptObjectAsyncFuncMethod<T1, T2, TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -359,8 +424,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncFunc<T1, T2, T3, TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>(this, open)
+            : new ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -373,8 +441,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncFunc<T1, T2, T3, T4, TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>(this, open)
+            : new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>(this, method);
         _actions[key] = created;
         return created;
     }
@@ -387,8 +458,11 @@ public sealed class ScriptObject
             return func;
         }
 
-        var created = new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(
-            this, Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]));
+        var method = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+        var open = ScriptObjectFuncHelper.GetOrCreateAsyncFunc<T1, T2, T3, T4, T5, TResult>(method);
+        var created = open is not null
+            ? new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open)
+            : new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(this, method);
         _actions[key] = created;
         return created;
     }
