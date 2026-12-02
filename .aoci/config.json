@@ -275,6 +275,28 @@
         "created_by": "aoci-init",
         "order": 119,
         "enabled": true
+      },
+      {
+        "rule_id": "exclude-build-output",
+        "action": "exclude",
+        "pattern": "**/bin/**",
+        "pattern_kind": "glob",
+        "reason": "编译输出与调试符号不属于源码认知",
+        "source": "user",
+        "created_by": "workbuddy",
+        "order": 0,
+        "enabled": true
+      },
+      {
+        "rule_id": "exclude-obj-output",
+        "action": "exclude",
+        "pattern": "**/obj/**",
+        "pattern_kind": "glob",
+        "reason": "编译中间产物不属于源码认知",
+        "source": "user",
+        "created_by": "workbuddy",
+        "order": 0,
+        "enabled": true
       }
     ]
   },

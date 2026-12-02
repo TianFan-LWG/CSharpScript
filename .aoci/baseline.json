@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T02:58:37Z",
-  "updated_at": "2026-12-02T03:03:04Z",
+  "updated_at": "2026-12-02T03:23:56Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -35,9 +35,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "6d44a743f2f7eac71ceb456e684f92d93a853e2176dabb663468a134507b5f3c",
-      "size": 14526,
-      "normalized_sha256": "6d44a743f2f7eac71ceb456e684f92d93a853e2176dabb663468a134507b5f3c"
+      "sha256": "dbc056b80729915bea64ead73c9ab11c68250221e212145d7ee2eed0e7298119",
+      "size": 16285,
+      "normalized_sha256": "dbc056b80729915bea64ead73c9ab11c68250221e212145d7ee2eed0e7298119"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -257,15 +257,33 @@
     },
     "src/CSharpScript/ScriptObject.cs": {
       "role": "index",
-      "sha256": "5b5f34c2fcde4fa4b92310717be59c171755e82292bf3a7c824ec9408481d8de",
-      "size": 2367,
-      "normalized_sha256": "849f3ad93190e2bbe8524fb9f9dedae9e3a7c62297b54337aba46b582d864caf"
+      "sha256": "6036caea28bcbd548600e558e3584886c7221a99c1f301bc71b6b2290f89e670",
+      "size": 16274,
+      "normalized_sha256": "d60388765e0d632a6a56af17ced0f08f80d48e7f83af80cc4a0ac97f2f2257f8"
     },
     "src/CSharpScript/ScriptObjectActionMethod.cs": {
       "role": "index",
-      "sha256": "3f441d77e0666dca61c0fa73a84b72e6e9b19e19996cb17bef0226227960f42d",
-      "size": 1047,
-      "normalized_sha256": "54cd06e5f3761485d219b38e206ff7c41d48d48d7bc5760c5aa310384e2f849e"
+      "sha256": "8fc52ca195d824fa5284b3e6cc716f7640e81498bef8441b82471902a8f60aa4",
+      "size": 3393,
+      "normalized_sha256": "bdceca0fdd29f68b0f235838268b89c57226e01d545cb6f7357c80caeae13f02"
+    },
+    "src/CSharpScript/ScriptObjectAsyncActionMethod.cs": {
+      "role": "index",
+      "sha256": "716d5fc9a4440677ee8745386eeb11ad193fa4a21dbbb61d67cbaa7c321cb364",
+      "size": 3486,
+      "normalized_sha256": "716d5fc9a4440677ee8745386eeb11ad193fa4a21dbbb61d67cbaa7c321cb364"
+    },
+    "src/CSharpScript/ScriptObjectAsyncFuncMethod.cs": {
+      "role": "index",
+      "sha256": "3c95c1948dd74125427c9274d92310fe6ece9bbd25d7d496d97d147c67dfab1e",
+      "size": 3732,
+      "normalized_sha256": "3c95c1948dd74125427c9274d92310fe6ece9bbd25d7d496d97d147c67dfab1e"
+    },
+    "src/CSharpScript/ScriptObjectFuncMethod.cs": {
+      "role": "index",
+      "sha256": "71f4a0933d8d2df080cb6570109bbffcaa79641e57d8d0362640582a1424cd0a",
+      "size": 3498,
+      "normalized_sha256": "71f4a0933d8d2df080cb6570109bbffcaa79641e57d8d0362640582a1424cd0a"
     },
     "src/CSharpScript/TypesHelper.cs": {
       "role": "index",
@@ -299,9 +317,9 @@
     },
     "tests/CSharpScript.Tests/GenericProxyTests.cs": {
       "role": "observe",
-      "sha256": "5570f0ad3beb223c116847153a28945eb9fd62d6413c667bb9d7f5d5d4cbc8e4",
-      "size": 5014,
-      "normalized_sha256": "481974f936d559101c099548b69ea4ff6e882e64b8d5b11534f3162e6b170b24"
+      "sha256": "1389724250009a252560bacb66ee11ac09aa7f8ab04c9c05f7723d2c7bfe3a48",
+      "size": 8753,
+      "normalized_sha256": "b392e904a18269902f40c2b16df0c8b0b2f627b050b72ee6a42a5c123475ca0f"
     },
     "tests/CSharpScript.Tests/HostState.cs": {
       "role": "observe",
@@ -363,270 +381,6 @@
       "size": 768,
       "normalized_sha256": "07b0b21598744aa961d9dd87a3cf86218b7ccbeb74b47fff430f630543e6be86"
     },
-    "tests/CSharpScript.Tests/bin/Debug/net10.0/.msCoverageSourceRootsMapping_CSharpScript.Tests": {
-      "role": "observe",
-      "sha256": "8548f5344e802d288af5a0a01eef804777647352618e4d95479484e290335d05",
-      "size": 1966
-    },
-    "tests/CSharpScript.Tests/bin/Debug/net10.0/CSharpScript.Cli.deps.json": {
-      "role": "observe",
-      "sha256": "fc3cbbb437b2844ef17d6214051570f591cab000ee40e4e4cc53b161f9bbaf9e",
-      "size": 5249,
-      "normalized_sha256": "157ef5545dce6f66e5703e738750802bc0d4ed8fe4abb90bbf2a55387b81b8cc"
-    },
-    "tests/CSharpScript.Tests/bin/Debug/net10.0/CSharpScript.Cli.pdb": {
-      "role": "observe",
-      "sha256": "45a361f8e4794edf9d3f8b8bc1b0746a11c214f3d4479614a6fcddc901ceb2e6",
-      "size": 13436
-    },
-    "tests/CSharpScript.Tests/bin/Debug/net10.0/CSharpScript.Cli.runtimeconfig.json": {
-      "role": "observe",
-      "sha256": "256dda2706e1151bb95987b6b5be610bf68d64e058285b19e7e958222fc90414",
-      "size": 270,
-      "normalized_sha256": "f9bc8e9f0c46247078ed47309f19a7576b4b94e4300e9de0003917d6bd2d667a"
-    },
-    "tests/CSharpScript.Tests/bin/Debug/net10.0/CSharpScript.Tests.deps.json": {
-      "role": "observe",
-      "sha256": "a474f5c70b7c00e7fb0b0a5d0a5de7eec98083be0780220c88f325783eb95115",
-      "size": 21706,
-      "normalized_sha256": "bbdda61d5c2116e638c83836dde49da842498e8e92f49d4c8b0ad3671dc36c0e"
-    },
-    "tests/CSharpScript.Tests/bin/Debug/net10.0/CSharpScript.Tests.pdb": {
-      "role": "observe",
-      "sha256": "d0eaec443c3b117d798a0f0f16265da0aa4c5f91052aac6df2a38da65a2010ef",
-      "size": 28096
-    },
-    "tests/CSharpScript.Tests/bin/Debug/net10.0/CSharpScript.Tests.runtimeconfig.json": {
-      "role": "observe",
-      "sha256": "f0c3aeb0de8768c419a86c1dc92e79d302ce70a018d1a86de3efb13bd0f00a4c",
-      "size": 318,
-      "normalized_sha256": "47006289392cc2d570cfeaf8f92b5c06d9d3ad0c33faf63316ef9b6edac73963"
-    },
-    "tests/CSharpScript.Tests/bin/Debug/net10.0/CSharpScript.pdb": {
-      "role": "observe",
-      "sha256": "cb13b33e8dfe1c1404fe34585ef34058caa01c4534073d5c1559c60bab4048e6",
-      "size": 25664
-    },
-    "tests/CSharpScript.Tests/bin/Debug/net10.0/CoverletSourceRootsMapping_CSharpScript.Tests": {
-      "role": "observe",
-      "sha256": "8548f5344e802d288af5a0a01eef804777647352618e4d95479484e290335d05",
-      "size": 1966
-    },
-    "tests/CSharpScript.Tests/bin/Release/net10.0/.msCoverageSourceRootsMapping_CSharpScript.Tests": {
-      "role": "observe",
-      "sha256": "8548f5344e802d288af5a0a01eef804777647352618e4d95479484e290335d05",
-      "size": 1966
-    },
-    "tests/CSharpScript.Tests/bin/Release/net10.0/CSharpScript.Cli.deps.json": {
-      "role": "observe",
-      "sha256": "fc3cbbb437b2844ef17d6214051570f591cab000ee40e4e4cc53b161f9bbaf9e",
-      "size": 5249,
-      "normalized_sha256": "157ef5545dce6f66e5703e738750802bc0d4ed8fe4abb90bbf2a55387b81b8cc"
-    },
-    "tests/CSharpScript.Tests/bin/Release/net10.0/CSharpScript.Cli.pdb": {
-      "role": "observe",
-      "sha256": "c581e312a7eab6b17e2836b8808c463d65125fe12ea899fbbd6c53baf46b5a5e",
-      "size": 12944
-    },
-    "tests/CSharpScript.Tests/bin/Release/net10.0/CSharpScript.Cli.runtimeconfig.json": {
-      "role": "observe",
-      "sha256": "c230a317a54dd960bcbeb5f347f52e18dc665a26f7efda2159fced9a5ac7e097",
-      "size": 342,
-      "normalized_sha256": "9950d4583cfc9a106857c0d5b8a75b53e8774852b57b80bc3823a74d44a4d87f"
-    },
-    "tests/CSharpScript.Tests/bin/Release/net10.0/CSharpScript.Tests.deps.json": {
-      "role": "observe",
-      "sha256": "a474f5c70b7c00e7fb0b0a5d0a5de7eec98083be0780220c88f325783eb95115",
-      "size": 21706,
-      "normalized_sha256": "bbdda61d5c2116e638c83836dde49da842498e8e92f49d4c8b0ad3671dc36c0e"
-    },
-    "tests/CSharpScript.Tests/bin/Release/net10.0/CSharpScript.Tests.pdb": {
-      "role": "observe",
-      "sha256": "e0d863b341857485aeb4174979b1a759a583c3c0db60329c71fd8f1096436a16",
-      "size": 26052
-    },
-    "tests/CSharpScript.Tests/bin/Release/net10.0/CSharpScript.Tests.runtimeconfig.json": {
-      "role": "observe",
-      "sha256": "a217d17be0661abf2717a26937c6e379c33542cb6f292fd3fc5a2d5113a9d6dc",
-      "size": 390,
-      "normalized_sha256": "0443d3d0ff16be6ca053c0b2601beab25dd91c2c12e6865d289d6a272207081a"
-    },
-    "tests/CSharpScript.Tests/bin/Release/net10.0/CSharpScript.pdb": {
-      "role": "observe",
-      "sha256": "edc109a87b14e3ae80b3d9b2b3d1555efb8ea42f45810a2077609aa24882fa5f",
-      "size": 22608
-    },
-    "tests/CSharpScript.Tests/bin/Release/net10.0/CoverletSourceRootsMapping_CSharpScript.Tests": {
-      "role": "observe",
-      "sha256": "8548f5344e802d288af5a0a01eef804777647352618e4d95479484e290335d05",
-      "size": 1966
-    },
-    "tests/CSharpScript.Tests/obj/CSharpScript.Tests.csproj.nuget.dgspec.json": {
-      "role": "observe",
-      "sha256": "851eea39cef59800a38e539472878218fa552080922babd25a66cc35f7a15ee1",
-      "size": 66876,
-      "normalized_sha256": "4ff00594ef9b06b3d7980c68d7aff3c7130e0d11a4ca1fece769a4ec8e22abbd"
-    },
-    "tests/CSharpScript.Tests/obj/CSharpScript.Tests.csproj.nuget.g.props": {
-      "role": "observe",
-      "sha256": "c08095567660699f07d5fb0115acbfd2d004ba5276a393678bd28fb4d2f5b94b",
-      "size": 3310,
-      "normalized_sha256": "93fcc78749876fd64795bd91dce2e48e11cb002b09d53dde22a766f4c1dfdb59"
-    },
-    "tests/CSharpScript.Tests/obj/CSharpScript.Tests.csproj.nuget.g.targets": {
-      "role": "observe",
-      "sha256": "b36c633a488c3f97487574df356b45e064b5d0305013e2b017681b3e4b6add12",
-      "size": 1695,
-      "normalized_sha256": "c706f3dc59020a4d6dcfff8ea48144b1a19c2048e0b8a8f3534057202e4e05a9"
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/.NETCoreApp,Version=v10.0.AssemblyAttributes.cs": {
-      "role": "observe",
-      "sha256": "93d67476196ebfc80d1d7d8844b91146cfd678d105f5ce635eb900ca40610c9b",
-      "size": 200,
-      "normalized_sha256": "f79c1ad9a9fc76110b3655f5bfb5ff4e3168e9addceff05b937c0796f0ec34eb"
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpSc.2BBBCE3E.Up2Date": {
-      "role": "observe",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpScript.Tests.AssemblyInfo.cs": {
-      "role": "observe",
-      "sha256": "023abc24be7fdd9394ba526a7c8c3439ee11893ec3b957b4d73f4f8f86e34dee",
-      "size": 1085,
-      "normalized_sha256": "05b3b568b32b6af63e946397f0be6ed365785acf7db347b5a6fbead9a6a45978"
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpScript.Tests.AssemblyInfoInputs.cache": {
-      "role": "observe",
-      "sha256": "24c57331009ad3f9ed47efd1b7b3235ba4d939ed786ddc1f077756c80d55e5ae",
-      "size": 66,
-      "normalized_sha256": "82820fc03b5fc25d51c506928240a1fcf130196ca8c5a2fe54a87675f81a3395"
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpScript.Tests.GeneratedMSBuildEditorConfig.editorconfig": {
-      "role": "observe",
-      "sha256": "d8eda15d01b09f01ce5092daa0bec9a41c6fae4be8ee19d5829f3a7ac8c1814b",
-      "size": 1167,
-      "normalized_sha256": "7207a41cbf0c92fbcf427457ac0e763182c6551fc99be591864245bc64b2866f"
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpScript.Tests.GlobalUsings.g.cs": {
-      "role": "observe",
-      "sha256": "bc157bfcc147099886e678131c99ae69211e8650751a8d7b5fe5b410a5b6e421",
-      "size": 260,
-      "normalized_sha256": "303e9cd7ab294ddd335cd7bba5ab391da9053502115a0a650433a369b543873f"
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpScript.Tests.assets.cache": {
-      "role": "observe",
-      "sha256": "7a74b6507d0d8a0a1374bafa8f909546d33cbd2027aa1a72582cf3301056496d",
-      "size": 41921
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpScript.Tests.csproj.AssemblyReference.cache": {
-      "role": "observe",
-      "sha256": "63e0a5eb27799bae500698d75b8f8a046b3cbc57da088125dc29ee8e0451f1b9",
-      "size": 11274
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpScript.Tests.csproj.CoreCompileInputs.cache": {
-      "role": "observe",
-      "sha256": "523abfde221e15230d7b748ba88d6977d54da9d36d368141595cf49c51428394",
-      "size": 66,
-      "normalized_sha256": "38db55fa04209328baa7070d559b33ff9fbf7f0fbfb2d50904347ac0c0cb7706"
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpScript.Tests.csproj.FileListAbsolute.txt": {
-      "role": "observe",
-      "sha256": "64c122c3cdf87aa13144376fa40ac4e45135f519858b883e9bb4ded56addfbe2",
-      "size": 16178,
-      "normalized_sha256": "7a77740c716b8fb4ea17e9c70235e564f38fc8983526f076445e87440c45c253"
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpScript.Tests.genruntimeconfig.cache": {
-      "role": "observe",
-      "sha256": "623a27b9c925f47c303a2ca2006b631a362e526e94fa5e01edb8faaafd309bc6",
-      "size": 66,
-      "normalized_sha256": "50dd650dcb730e1522cf81482e30e407384d792e3d8cc679a5168f63454b8df9"
-    },
-    "tests/CSharpScript.Tests/obj/Debug/net10.0/CSharpScript.Tests.pdb": {
-      "role": "observe",
-      "sha256": "d0eaec443c3b117d798a0f0f16265da0aa4c5f91052aac6df2a38da65a2010ef",
-      "size": 28096
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/.NETCoreApp,Version=v10.0.AssemblyAttributes.cs": {
-      "role": "observe",
-      "sha256": "93d67476196ebfc80d1d7d8844b91146cfd678d105f5ce635eb900ca40610c9b",
-      "size": 200,
-      "normalized_sha256": "f79c1ad9a9fc76110b3655f5bfb5ff4e3168e9addceff05b937c0796f0ec34eb"
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpSc.2BBBCE3E.Up2Date": {
-      "role": "observe",
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "normalized_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpScript.Tests.AssemblyInfo.cs": {
-      "role": "observe",
-      "sha256": "27612a7af6ee76f9058c51c8ff398073f7d41bb3c2a3decf579d401f6e403e11",
-      "size": 1023,
-      "normalized_sha256": "a9268099031d15cba53f9e890caedbf7b43221ae41f8286d79931edb38a4451c"
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpScript.Tests.AssemblyInfoInputs.cache": {
-      "role": "observe",
-      "sha256": "2489385cdaee88fe7cdafa120316ef470d9095a0136e52fa4c5b4e60dec08a7c",
-      "size": 66,
-      "normalized_sha256": "53a9ab33543ee7cef4c635720eb0e68bcb26b267827aae12449b856492f1199b"
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpScript.Tests.GeneratedMSBuildEditorConfig.editorconfig": {
-      "role": "observe",
-      "sha256": "d8eda15d01b09f01ce5092daa0bec9a41c6fae4be8ee19d5829f3a7ac8c1814b",
-      "size": 1167,
-      "normalized_sha256": "7207a41cbf0c92fbcf427457ac0e763182c6551fc99be591864245bc64b2866f"
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpScript.Tests.GlobalUsings.g.cs": {
-      "role": "observe",
-      "sha256": "bc157bfcc147099886e678131c99ae69211e8650751a8d7b5fe5b410a5b6e421",
-      "size": 260,
-      "normalized_sha256": "303e9cd7ab294ddd335cd7bba5ab391da9053502115a0a650433a369b543873f"
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpScript.Tests.assets.cache": {
-      "role": "observe",
-      "sha256": "dd1354a61e88238c15f11ef0811b5dd801dd099f186deea4e37c51f7014885a5",
-      "size": 41921
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpScript.Tests.csproj.AssemblyReference.cache": {
-      "role": "observe",
-      "sha256": "cc100ef5e175b6af965f5696a489f750174f265027b68055f62e09faa0c1d991",
-      "size": 11278
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpScript.Tests.csproj.CoreCompileInputs.cache": {
-      "role": "observe",
-      "sha256": "3d3fac1eac3910610bfc53f0bcb00a24e94a421914ec3b9e7130ce95d7f0af06",
-      "size": 66,
-      "normalized_sha256": "6c22debffcbd09c6e75526fbe195506d82720a836efeedddcd77459c7d096eff"
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpScript.Tests.csproj.FileListAbsolute.txt": {
-      "role": "observe",
-      "sha256": "1c6cb9687e497dc21cbe4c62cc457785e77276793d32da002b232467fa18691f",
-      "size": 16444,
-      "normalized_sha256": "db81ceec8909deee58471602bd1556f12afd527612be21eae759b009055067e1"
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpScript.Tests.genruntimeconfig.cache": {
-      "role": "observe",
-      "sha256": "07c7663da2e55c3d097ddd8d03ee1f5ff275d1f2c22e404da7d2a54b75ff836e",
-      "size": 66,
-      "normalized_sha256": "75c7c27b3dc741ac3ea49c1987efbc1359ba798112087021b260e5ad088c776a"
-    },
-    "tests/CSharpScript.Tests/obj/Release/net10.0/CSharpScript.Tests.pdb": {
-      "role": "observe",
-      "sha256": "e0d863b341857485aeb4174979b1a759a583c3c0db60329c71fd8f1096436a16",
-      "size": 26052
-    },
-    "tests/CSharpScript.Tests/obj/project.assets.json": {
-      "role": "observe",
-      "sha256": "ddd205f1241a47ad5dd74ec2f23a7518305817eb395eb584c05e5aab19eb370a",
-      "size": 150023,
-      "normalized_sha256": "ee2a9dece87d3048aa8eb29a97bc4cb6cce84189533729941169afcb98328c61"
-    },
-    "tests/CSharpScript.Tests/obj/project.nuget.cache": {
-      "role": "observe",
-      "sha256": "c24942db4335f972445a5e343ccc04df697cf74d185628ce937b799ec09b9ae5",
-      "size": 2372,
-      "normalized_sha256": "7aaa4aacf0dd43b90e9822ddfab8ce035ec532e4ccff4e47fb6957b35d060f0a"
-    },
     "需求文档.md": {
       "role": "index",
       "sha256": "5d20cf103ea2e7a120b2a40f14d18421b9a2c90ee974c7183111e1e0c413c8b0",
@@ -636,7 +390,7 @@
   },
   "managed_scope": {
     "version": "managed-scope-baseline/v1",
-    "policy_identity": "e0f548d87fe5462c412a1c54409871a60ddf2ae5c30609258ff8739fdfcc8e76",
+    "policy_identity": "4abfdb8e466d10d89e7d16441701517ad4ba0e106b717d2803232c313d249ef2",
     "observe_change_policy": "review_required",
     "budget_policy_identity": "15e9b37a6c57e9bf03c9df3d0d049eb5b9a7f5540f9d34960408114e2538a32d",
     "budget_policy": {
