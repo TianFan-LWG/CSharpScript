@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSharpScript 架构实现分析</title>
+<style>
+:root{
+  --bg:#f3f5f4; --surface:#ffffff; --surface-subtle:#f7f8f7;
+  --ink:#17201c; --muted:#68736d; --line:#dfe4e1; --line-strong:#cbd3ce;
+  --green:#156b4a; --green-dark:#0e5238; --green-soft:#e7f2ec;
+  --red:#b83b35; --red-soft:#f8e9e7; --amber:#9a6418; --amber-soft:#f8eedc;
+  --blue:#356a91; --blue-soft:#e7eff5;
+  --code-bg:#0f1a16; --code-ink:#d9e6df;
+  --mono:ui-monospace,SFMono-Regular,"Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:var(--bg);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;line-height:1.7;font-size:15px}
+a{color:var(--green);text-decoration:none}
+a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+/* ---------- 侧边 TOC ---------- */
+.toc{position:sticky;top:0;height:100vh;overflow-y:auto;background:#17231e;color:#edf4f0;padding:22px 16px;border-right:1px solid #25362e}
+.toc .brand{display:flex;align-items:center;gap:11px;padding:0 6px 22px}
+.toc .brand-mark{display:grid;place-items:center;width:38px;height:38px;background:#e7f2ec;color:var(--green-dark);font-weight:800;border-radius:8px;font-size:12px;letter-spacing:.5px}
+.toc .brand strong{display:block;font-size:14px}
+.toc .brand span{display:block;margin-top:2px;color:#97a89f;font-size:11px}
+.toc nav{display:grid;gap:2px}
+.toc a{display:block;padding:7px 10px;border-radius:6px;color:#aebdb5;font-size:13px;border-left:2px solid transparent;transition:.15s}
+.toc a:hover{color:#fff;background:rgba(255,255,255,.06);text-decoration:none}
+.toc a.active{color:#fff;background:#274337;border-left-color:#4fbf8d}
+.toc a.l2{padding-left:24px;font-size:12.5px;color:#8fa29a}
+.toc .toc-label{padding:14px 10px 6px;font-size:10.5px;letter-spacing:1.5px;color:#6f8379;text-transform:uppercase}
+main{min-width:0}
+/* ---------- Hero ---------- */
+.hero{background:linear-gradient(135deg,#0e5238 0%,#14573f 45%,#1d3b30 100%);color:#edf4f0;padding:56px 0 44px}
+.hero .wrap{max-width:940px;margin:0 auto;padding:0 32px}
+.hero .kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:2px;color:#9dcdb6;text-transform:uppercase;font-weight:600}
+.hero .kicker::before{content:"";width:26px;height:2px;background:#4fbf8d}
+.hero h1{margin:14px 0 10px;font-size:32px;line-height:1.25}
+.hero p{margin:0;color:#b9c9c1;max-width:74ch;font-size:15px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.hero .chip{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);padding:6px 12px;border-radius:999px;font-size:12px;color:#d8e5de}
+.hero .chip b{color:#fff;font-weight:600}
+.hero .conclusion{margin-top:24px;padding:16px 18px;border-radius:10px;background:rgba(255,255,255,.07);border-left:3px solid #4fbf8d;font-size:14px;color:#cfe0d7}
+/* ---------- 正文 ---------- */
+.content{max-width:940px;margin:0 auto;padding:48px 32px 90px}
+section{margin-top:52px}
+section:first-child{margin-top:0}
+h2{font-size:24px;margin:0 0 6px;display:flex;align-items:center;gap:12px}
+h2 .sec-no{font-size:13px;font-weight:700;color:#fff;background:var(--green);width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none}
+h3{font-size:17.5px;margin:34px 0 10px;color:#14352a}
+h4{font-size:15px;margin:22px 0 8px;color:#0e5238}
+p{margin:10px 0;color:#2c3731}
+.lead{border-left:3px solid var(--green);padding:10px 16px;background:var(--green-soft);border-radius:0 8px 8px 0;font-size:14.5px;color:#173b2d;margin:14px 0}
+/* ---------- 代码框 ---------- */
+.codebox{margin:16px 0;border-radius:10px;overflow:hidden;border:1px solid #1c2d25;background:var(--code-bg);box-shadow:0 6px 18px rgba(20,40,32,.12)}
+.codebox .bar{display:flex;align-items:center;gap:8px;padding:8px 14px;background:#14221c;border-bottom:1px solid #22352c;color:#7f9a8e;font-size:11.5px}
+.codebox .bar .dot{width:9px;height:9px;border-radius:50%}
+.codebox .bar .dot:nth-child(1){background:#f0635c}.codebox .bar .dot:nth-child(2){background:#e2b25c}.codebox .bar .dot:nth-child(3){background:#5fc98a}
+.codebox .bar .fname{margin-left:6px;font-family:var(--mono);color:#9fb6ab}
+.codebox pre{margin:0;padding:16px 18px;overflow-x:auto;font-family:var(--mono);font-size:12.8px;line-height:1.65;color:var(--code-ink)}
+.codebox pre code{font-family:inherit;background:none;color:inherit;padding:0}
+.tok-c{color:#6d8a7e;font-style:italic}
+.tok-s{color:#e6c97a}
+.tok-k{color:#7fd6a8;font-weight:600}
+.tok-n{color:#86c5e8}
+.tok-f{color:#d9a7f0}
+.tok-p{color:#c88fd8}
+/* ---------- 表格 ---------- */
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13.5px;background:var(--surface);border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(28,41,34,.06)}
+th{background:#eef3f0;color:#24402f;text-align:left;padding:10px 14px;font-size:12.5px;letter-spacing:.3px;border-bottom:1px solid var(--line)}
+td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+td code,li code,p code{font-family:var(--mono);font-size:12px;background:#e9efec;border:1px solid #dbe2de;border-radius:5px;padding:1.5px 6px;color:#0e5238}
+/* ---------- 卡片 / Callout ---------- */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:16px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:0 2px 10px rgba(28,41,34,.05)}
+.card h4{margin:0 0 8px}
+.card p{margin:6px 0;font-size:13.5px}
+.card .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.5px;padding:3px 9px;border-radius:999px;margin-bottom:8px}
+.callout{border-radius:10px;padding:14px 18px;margin:16px 0;font-size:14px;border:1px solid}
+.callout.info{background:var(--blue-soft);border-color:#c9dbe8;color:#234a66}
+.callout.warn{background:var(--amber-soft);border-color:#e8d9b8;color:#6d4712}
+.callout.ok{background:var(--green-soft);border-color:#c4e0d1;color:#14543a}
+.callout.red{background:var(--red-soft);border-color:#ecc9c6;color:#7c2b27}
+.callout .t{font-weight:700;display:block;margin-bottom:4px}
+/* ---------- 分层图 ---------- */
+.layers{display:grid;gap:0;margin:20px 0;border:1px solid var(--line-strong);border-radius:14px;overflow:hidden;background:var(--surface)}
+.layer{padding:16px 20px;border-top:1px solid var(--line)}
+.layer:first-child{border-top:none}
+.layer .lname{font-weight:700;font-size:15px;display:flex;align-items:center;gap:10px}
+.layer .lname .badge{font-size:10.5px;font-weight:800;letter-spacing:1px;padding:3px 8px;border-radius:6px}
+.layer .ldesc{font-size:13px;color:var(--muted);margin-top:4px}
+.layer .lfiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.layer .lfiles span{font-family:var(--mono);font-size:11.5px;background:#f0f3f1;border:1px solid var(--line);border-radius:6px;padding:3px 8px;color:#33453c}
+.l-base{background:#e7f2ec}.l-domain{background:#fff}.l-agent{background:#e7eff5}
+.badge-base{background:#c4e0d1;color:#14543a}.badge-domain{background:#e8d9b8;color:#6d4712}.badge-agent{background:#c9dbe8;color:#234a66}
+/* ---------- 流程图 ---------- */
+.flow{display:grid;gap:10px;margin:18px 0}
+.flow .step{display:grid;grid-template-columns:46px 1fr auto;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.flow .idx{width:46px;height:46px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:16px;color:#fff}
+.flow .step .st{font-weight:700;font-size:14px}
+.flow .step .sd{font-size:12.8px;color:var(--muted)}
+.flow .side{font-family:var(--mono);font-size:11px;color:#3f5249;background:#eef2ef;border-radius:7px;padding:4px 9px;white-space:nowrap}
+.flow .join{text-align:center;color:var(--green);font-weight:700;font-size:13px;letter-spacing:3px}
+/* ---------- 时间线 ---------- */
+.master-tl{position:relative;margin:24px 0;padding-left:34px}
+.master-tl::before{content:"";position:absolute;left:13px;top:8px;bottom:8px;width:3px;background:linear-gradient(#156b4a,#356a91)}
+.master-tl .mt{position:relative;margin:0 0 14px}
+.master-tl .mt .dot{position:absolute;left:-32px;top:8px;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid var(--green)}
+.master-tl .mt .ph{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.master-tl .mt .ph .badge{font-size:11px;font-weight:800;letter-spacing:1px;padding:3px 10px;border-radius:6px}
+.master-tl .mt .ph .date{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.master-tl .mt .ph .commit{font-family:var(--mono);font-size:11.5px;color:#4a5c53;background:#eef2ef;border-radius:6px;padding:2px 8px}
+.master-tl .mt .ph .title{font-weight:700;font-size:15px}
+.master-tl .mt .desc{font-size:13px;color:#3a4a42;margin-top:3px}
+.b-a{background:#e7f2ec;color:#14543a}.b-b{background:#dcefe4;color:#14543a}.b-c{background:#f8eedc;color:#6d4712}
+.b-d{background:#f3e8c9;color:#6d4712}.b-e{background:#e7eff5;color:#234a66}.b-f{background:#e8d9b8;color:#6d4712}
+.b-g{background:#c9dbe8;color:#234a66}.b-h{background:#d9c9e8;color:#4a2a66}
+/* ---------- 巧思可折叠卡 ---------- */
+.clever{display:grid;gap:14px;margin:14px 0}
+.cv{background:var(--surface);border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 2px 10px rgba(28,41,34,.05)}
+.cv .cv-h{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;padding:13px 18px;background:#fafbfa;border-bottom:1px solid var(--line);cursor:pointer;user-select:none}
+.cv .cv-n{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff}
+.cv .cv-t{font-weight:800;font-size:14.5px;line-height:1.4}
+.cv .cv-f{font-family:var(--mono);font-size:11px;color:var(--muted);background:#eef2ef;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.cv .cv-b{display:none;padding:6px 18px 16px}
+.cv.open .cv-b{display:block}
+.cv .cv-b p{font-size:13.6px;color:#33423b}
+.cv .cv-b .why{margin-top:10px;padding:10px 14px;border-radius:9px;background:var(--green-soft);border-left:3px solid var(--green);font-size:13px;color:#173b2d}
+.cv .toggle{color:var(--muted);font-size:18px;transition:.2s}
+.cv.open .toggle{transform:rotate(45deg)}
+/* ---------- 双栏 / 列表 / 响应式 ---------- */
+.dual{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
+.check li{margin:6px 0;list-style:none;padding-left:28px;position:relative}
+.check li::before{content:"✓";position:absolute;left:2px;top:0;color:var(--green);font-weight:800}
+@media(max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .toc{display:none}
+  .hero h1{font-size:25px}
+  .dual{grid-template-columns:1fr}
+  .cv .cv-h{grid-template-columns:40px 1fr}
+  .cv .cv-f{display:none}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="toc">
+    <div class="brand">
+      <div class="brand-mark">CS</div>
+      <div><strong>CSharpScript 架构实现分析</strong><span>CSharpScript · 深度项目分析</span></div>
+    </div>
+    <nav id="tocNav"></nav>
+  </aside>
+  <main>
+    <header class="hero">
+      <div class="wrap">
+        <div class="kicker">Analysis · 架构实现</div>
+        <h1>CSharpScript 架构实现分析</h1>
+        <p>代码是怎么组织的、为什么这么组织、数据怎么流？四层职责、结合机制、一次完整调用链与守护体系。</p>
+        <div class="meta"><span class="chip">分析对象 <b>CSharpScript</b></span><span class="chip">范围 <b>src + tests + samples</b></span><span class="chip">方法 <b>逐文件源码证据</b></span></div>
+        <div class="conclusion"><b>结论先行：</b>以 Roslyn 源码级编译为内核、以「一次编译 + 可卸载程序集 + 反射调用」为骨架的四层小系统；当前张力在宿主 API 层从通用反射包装迁移到强类型代理。</div>
+      </div>
+    </header>
+    <div class="content">
+      
+<div class="layers">
+  <div class="layer l-base"><div class="lname"><span class="badge badge-base">基础层</span>文本 → 依赖图</div><div class="ldesc">词法级剥离 import 并保留行列；按完整路径去重、搜索路径解析、循环导入检测；拓扑序输出</div><div class="lfiles"><span>SourcePreprocessor.cs</span><span>ImportResolver.cs</span><span>PublicSyntaxRewriter.cs</span></div></div>
+  <div class="layer l-base"><div class="lname"><span class="badge badge-base">编译层</span>依赖图 → 程序集</div><div class="ldesc">一次 CSharpCompilation，注入全局 using 与 HostVars 桥接树；可卸载 ALC 加载</div><div class="lfiles"><span>ScriptCompiler.cs</span><span>LoadedScriptAssembly.cs</span><span>ScriptLoadContext.cs</span></div></div>
+  <div class="layer l-domain"><div class="lname"><span class="badge badge-domain">宿主 API 层</span>程序集 → 可调用对象</div><div class="ldesc">显式类名/实例查找、缓存 MethodInfo、异常单点解包；ScriptMethod / ScriptObject 代理</div><div class="lfiles"><span>ScriptEngine.cs</span><span>CompiledScript.cs</span><span>ScriptMethod.cs</span><span>HostVariableStore.cs</span></div></div>
+  <div class="layer l-agent"><div class="lname"><span class="badge badge-agent">应用层</span>CLI + 测试 + 示例</div><div class="ldesc">参数解析与结果输出；xUnit 单测与端到端集成测试；四组示例脚本</div><div class="lfiles"><span>CliRunner.cs</span><span>ProxyApiTests.cs</span><span>samples/</span></div></div>
+</div>
+
+      <div class="callout info"><span class="t">报告元信息</span>分析对象：<code>D:\Projects\DotNet\CSharpScript</code>（基于 .NET 10 的嵌入式 C# 脚本引擎） 分析日期：2026-12-02 代码基线：<code>HEAD a14d891</code> + 工作区未提交改动（Extensions.cs、ScriptActionMethod.cs、ScriptObjectActionMethod.cs、TypesHelper.cs 为新增未跟踪文件；CompiledScript.cs、ScriptObject.cs 有修改） 结论先行：这是一个<strong>以 Roslyn 源码级编译为内核、以「一次编译 + 可卸载程序集 + 反射调用」为骨架、用代理对象（ScriptMethod/ScriptObject）收口宿主边界</strong>的四层小系统。分层清晰、依赖单向，但宿主 API 层正处于从「通用反射包装」向「强类型委托代理」迁移的半途——Extensions.cs 中 24 个 <code>StaticInvokeCore</code> 重载零调用者，正是这次迁移留下的化石。</div>
+<h2><span class="sec-no">1</span>1. 仓库总览与职责分配</h2>
+<div class="codebox"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="fname">text</span></div><pre><code data-lang="csharp">CSharpScript.slnx
+├── src/CSharpScript/
+│   ├── Preprocessing/   源码预处理：剥离 import，保留行列
+│   ├── Importing/       依赖图解析：去重、搜索路径、环检测
+│   ├── Rewriting/       Roslyn 语法重写：访问修饰符全公开
+│   ├── Compilation/     Roslyn 编译 + 可卸载 AssemblyLoadContext
+│   ├── Exceptions/      三类领域异常
+│   ├── CompiledScript.cs / ScriptEngine.cs   宿主 API 门面
+│   ├── ScriptMethod.cs / ScriptObject.cs     调用代理
+│   ├── HostVariableStore.cs                  按引擎隔离的变量桥存储
+│   └── Extensions.cs / ScriptActionMethod.cs / ScriptObjectActionMethod.cs / TypesHelper.cs
+│                                             进行中的强类型代理改造（未提交）
+├── src/CSharpScript.Cli/  命令行加载器（顶层语句入口）
+├── tests/CSharpScript.Tests/  xUnit 单测 + 端到端集成测试
+├── samples/                  basic / instance / host-variables / features 示例
+└── docs/设计文档.md、需求文档.md、README.md</code></pre></div>
+<p>依赖方向（源码级引用，按编译单元）：</p>
+<div class="codebox"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="fname">text</span></div><pre><code data-lang="csharp">Cli → 核心库（ScriptEngine / CompiledScript / 异常）
+宿主 API 层 → 编译层 → 导入层 → 预处理层 → Roslyn
+Extensions / ScriptActionMethod → 宿主 API 层（CompiledScript 内部成员）</code></pre></div>
+<p><strong>分层成立的证据</strong>：<code>SourcePreprocessor</code>、<code>ImportResolver</code>、<code>PublicSyntaxRewriter</code>、<code>ScriptCompiler</code>、<code>LoadedScriptAssembly</code> 中没有任何 <code>ScriptEngine</code>/<code>CompiledScript</code>/<code>ScriptMethod</code> 等宿主 API 类型（已逐文件检索），即底层不含调用者语义；反过来 <code>ScriptEngine</code> 只依赖 <code>ImportResolver</code> + <code>ScriptCompiler</code> + <code>HostVariableStore</code>，不反向引用 CLI。唯一需要留意的是工作区里的 <code>Extensions.cs</code> 通过 C# 14 <code>extension(CompiledScript self)</code> 访问了 <code>CompiledScript</code> 的 <code>internal</code> 成员（<code>FindStaticMethod</code>、<code>ThrowIfDisposed</code>），这是<strong>同一程序集内的横向耦合</strong>，不破坏跨层方向，但把三个原本 <code>private</code> 的成员提升为 <code>internal</code>（<code>CompiledScript.cs:197,201,286</code>），扩大了可变面。</p>
+<h3>各层文件职责表</h3>
+<table><thead><tr><th>层</th><th>文件</th><th>职责</th><th>关键点（代码证据）</th></tr></thead><tbody>
+<tr><td>预处理层</td><td><code>Preprocessing/SourcePreprocessor.cs</code></td><td>词法状态机扫描源码，识别并移除 <code>import "x.scs";</code></td><td>跳过行注释/块注释/普通字符串/逐字字符串/原始字符串/字符（<code>21-67</code>）；用 <code>AppendBlanks</code> 以空格替换导入语句，保留换行（<code>343-349</code>），使 Roslyn 诊断行号不漂移</td></tr>
+<tr><td>预处理层</td><td><code>Preprocessing/ImportStatement.cs</code>、<code>PreprocessResult.cs</code></td><td>导入记录（含行列）与预处理结果</td><td>极小值对象</td></tr>
+<tr><td>导入层</td><td><code>Importing/ImportResolver.cs</code></td><td>递归解析依赖图，去重、搜索路径、环检测</td><td><code>_cache</code> 按 <code>PathComparer</code> 去重（<code>8-12</code>）；<code>EnsureNoCycle</code> 报出完整链路（<code>85-95</code>）；输出顺序为「依赖先于入口」（<code>VisitSource</code> 先递归 import 再加自身，<code>64-83</code>）</td></tr>
+<tr><td>导入层</td><td><code>Importing/ScriptSource.cs</code></td><td>规范化路径 + 处理后源码</td><td>—</td></tr>
+<tr><td>重写层</td><td><code>Rewriting/PublicSyntaxRewriter.cs</code></td><td>把所有声明改为 <code>public</code></td><td><code>MakePublic</code> 排除全局语句、显式接口实现、静态构造（<code>17-34</code>）；保留 trivia 防止格式破坏（<code>52-69</code>）</td></tr>
+<tr><td>编译层</td><td><code>Compilation/ScriptCompiler.cs</code></td><td>组装 SyntaxTree 并一次 Emit</td><td>注入全局 using 与 <code>HostVars</code> 桥接树（<code>44-56</code>）；有顶层语句则 <code>ConsoleApplication</code>，否则 DLL（<code>66-75</code>）；诊断失败抛 <code>ScriptCompilationException</code>（<code>83-87</code>）</td></tr>
+<tr><td>编译层</td><td><code>Compilation/LoadedScriptAssembly.cs</code>、<code>ScriptLoadContext.cs</code></td><td>内存程序集加载与卸载</td><td><code>AssemblyLoadContext(name, isCollectible: true)</code>（<code>ScriptLoadContext.cs:8</code>）；<code>Dispose</code> 用 <code>Interlocked.Exchange</code> 保证只 Unload 一次（<code>LoadedScriptAssembly.cs:29-33</code>）</td></tr>
+<tr><td>异常层</td><td><code>Exceptions/*.cs</code></td><td>编译/导入/调用三类领域异常</td><td>CLI 只捕获这三类（<code>CliRunner.cs:37-41</code>）</td></tr>
+<tr><td>宿主 API</td><td><code>ScriptEngine.cs</code></td><td>门面：加载脚本、管理生命周期、变量读写、代理工厂</td><td><code>_gate</code> 串行化编译与释放（<code>10,107-137</code>）；<code>_bridgeId</code> 为每次引擎实例生成独立桥 ID（<code>14</code>）</td></tr>
+<tr><td>宿主 API</td><td><code>CompiledScript.cs</code></td><td>脚本句柄：显式调用、查找、成员读写</td><td><code>FindMethod</code> 统一静态/实例查找（<code>205-261</code>）；<code>InvokeCore</code> 解包 <code>TargetInvocationException</code>（<code>145-157</code>）；<code>ConcurrentDictionary</code> 缓存 MethodInfo（<code>12,220</code>）</td></tr>
+<tr><td>宿主 API</td><td><code>ScriptMethod.cs</code>、<code>ScriptObject.cs</code></td><td>静态/实例代理</td><td><code>ScriptMethod.Invoke</code> 直接走 <code>InvokeCore</code>（<code>20</code>）；<code>ScriptObject</code> 封装实例 + 成员读写（<code>18-31</code>）</td></tr>
+<tr><td>宿主 API</td><td><code>HostVariableStore.cs</code></td><td>按 <code>_bridgeId</code> 隔离的全局并发存储</td><td>静态 <code>ConcurrentDictionary&lt;string, ConcurrentDictionary&lt;...&gt;&gt;</code>（<code>7-8</code>）；引擎 Dispose 时 <code>Remove</code>（<code>ScriptEngine.cs:121</code>）</td></tr>
+<tr><td>进行中</td><td><code>Extensions.cs</code></td><td>① 24 个 <code>StaticInvokeCore</code> 重载（零调用者）② 2 个 <code>CreateActionMethod</code> 工厂</td><td><code>extension(CompiledScript self)</code> 语法（<code>11</code>）；<code>#region StaticInvokeCore</code> 见 <code>13-365</code>；<code>#region CreateMethod</code> 见 <code>367-374</code></td></tr>
+<tr><td>进行中</td><td><code>ScriptActionMethod.cs</code>、<code>ScriptObjectActionMethod.cs</code>、<code>TypesHelper.cs</code></td><td>强类型委托代理雏形</td><td><code>ScriptActionMethod&lt;T&gt;</code> 当前用开放泛型 <code>typeof(Action&lt;&gt;)</code> 创建委托（<code>ScriptActionMethod.cs:34</code>），存在缺陷，见第 6 节</td></tr>
+<tr><td>应用层</td><td><code>Cli/Program.cs</code>、<code>CliArgumentsParser.cs</code>、<code>CliRunner.cs</code></td><td>命令行解析与调用</td><td>顶层语句入口；参数自动转 <code>int/long/double/bool</code>（<code>CliArgumentsParser.cs</code>）；收到的结果若为 <code>Task</code> 则等待并取 <code>Result</code>（<code>CliRunner.cs:24-28</code>）</td></tr>
+</tbody></table>
+<h2><span class="sec-no">2</span>2. 结合机制：四层是怎么连起来的</h2>
+<h3>2.1 声明与组合：import 语句是唯一「声明」，编译是一次「组合」</h3>
+<ul>
+<li><strong>声明在哪</strong>：脚本里的 <code>import "path.scs";</code>（字符串字面量），由 <code>SourcePreprocessor.TryParseImport</code>（<code>109-191</code>）识别，记录为 <code>ImportStatement(path, line, column)</code>。</li>
+<li><strong>解析在哪</strong>：<code>ImportResolver.VisitSource</code>（<code>64-83</code>）按当前文件目录 → <code>SearchPaths</code> 顺序定位文件；<code>ResolveImportPath</code>（<code>97-122</code>）负责候选路径。</li>
+<li><strong>绑定在哪</strong>：<code>ScriptCompiler.Compile</code>（<code>32-90</code>）把去重后的所有 <code>ScriptSource</code> 作为独立 <code>SyntaxTree</code> 放入<strong>同一次</strong> <code>CSharpCompilation</code>，因此 import 的文件之间可以直接互相引用类型——不是运行时拼接，而是编译期合一。</li>
+</ul>
+<p>设计文档明确解释了为什么不用 <code>CSharpScript.Run</code>：<code>docs/设计文档.md:35-37</code> 指出提交链方式对多文件类型互引和复用笨重。这是「一次编译」范式的直接来源。</p>
+<h3>2.2 注入式桥接：HostVars 让脚本读写宿主变量</h3>
+<p><code>ScriptCompiler.BuildHostBridge</code>（<code>92-105</code>）用内插字符串生成 <code>static class HostVars</code>，其中把 <code>_bridgeId</code> 写成常量：</p>
+<div class="codebox"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="fname">csharp</span></div><pre><code data-lang="csharp">private const string Id = "{{id}}";
+public static T Get&lt;T&gt;(string name) =&gt; global::CSharpScript.HostVariableStore.Get&lt;T&gt;(Id, name);
+public static void Set&lt;T&gt;(string name, T value) =&gt; global::CSharpScript.HostVariableStore.Set&lt;T&gt;(Id, name, value);</code></pre></div>
+<p>宿主侧 <code>ScriptEngine</code> 用<strong>同一个</strong> <code>_bridgeId</code> 初始化并读写该存储（<code>ScriptEngine.cs:14,21,29-43</code>）。绑定发生在编译期（把 ID 烧进脚本 IL），解绑发生在 <code>ScriptEngine.Dispose</code>（<code>HostVariableStore.Remove</code>）。这是一种「生成代码 + 静态全局表」的桥，避免把宿主对象引用直接塞进脚本树。</p>
+<h3>2.3 调用代理：从「名字查方法」到「持有方法」</h3>
+<p><code>CompiledScript</code> 同时提供两种入口：</p>
+<div class="codebox"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="fname">csharp</span></div><pre><code data-lang="csharp">// ① 即时查找 + 反射调用
+public object? Invoke(string typeName, string methodName, params object?[]? args)   // CompiledScript.cs:29
+// ② 先绑定成代理，再反复调用
+public ScriptMethod CreateMethod(string qualifiedName, int? parameterCount = null) // CompiledScript.cs:72</code></pre></div>
+<p><code>ScriptMethod</code> 持有 <code>MethodInfo</code>，<code>Invoke</code> 仍走 <code>_script.InvokeCore</code>（<code>ScriptMethod.cs:20</code>），好处是<strong>归属明确</strong>：同名方法分属不同类时不会误匹配（<code>ProxyApiTests.cs:8-24</code> 验证）。工作区正在写的 <code>CreateActionMethod</code>（<code>Extensions.cs:369-372</code>）则更进一步——把 <code>MethodInfo</code> 变成 <code>Action</code>/<code>Action&lt;T&gt;</code> 强类型委托，调用时不再经过反射。</p>
+<h2><span class="sec-no">3</span>3. 一次完整数据流：从文件到返回值</h2>
+<p>以 <code>engine.LoadFileAsync("main.scs")</code> 后 <code>script.Invoke&lt;int&gt;("App", "Run", 3)</code> 为例：</p>
+<div class="codebox"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="fname">text</span></div><pre><code data-lang="csharp">输入：脚本文件 + 宿主参数
+  → ① 入口校验与串行化       ScriptEngine.LoadFile（45-50）/ Compile（127-138，lock _gate）
+  → ② 依赖图展开与去重       ImportResolver.ResolveFile → VisitFile → VisitSource（19-83）
+  → ③ 词法级 import 剥离     SourcePreprocessor.Preprocess（7-107），空格替代保行号
+  → ④ 语法级访问公开化       PublicSyntaxRewriter.MakePublic（15-72）
+  → ⑤ 编译与注入             ScriptCompiler.Compile（32-90）：全局 using + HostVars + 脚本树 → Emit
+  → ⑥ 可卸载加载             LoadedScriptAssembly.Load（20-27）：独立 collectible ALC
+  → ⑦ 方法解析（带缓存）     CompiledScript.FindStaticMethod → FindMethod（197-261）
+  → ⑧ 反射调用与异常解包     CompiledScript.InvokeCore（145-157）
+  → ⑨ 结果转换               ConvertResult&lt;T&gt; / AwaitResult&lt;T&gt;（159-176）
+  → 输出：CLR 原生对象（无自定义值表示）</code></pre></div>
+<p>关键性质：第 ②~⑥ 步只发生一次（每次 Load），第 ⑦~⑨ 步每次调用都发生，但第 ⑦ 步有 <code>ConcurrentDictionary</code> 缓存（<code>CompiledScript.cs:220,259</code>）。<code>ScriptEngineTests.Invoke_IsThreadSafe</code>（<code>115-121</code>）用 <code>Parallel.For(0, 200, ...)</code> 验证并发调用安全。</p>
+<h2><span class="sec-no">4</span>4. 校验与守护体系</h2>
+<table><thead><tr><th>层</th><th>守护什么</th><th>代码证据</th><th>失败表现</th></tr></thead><tbody>
+<tr><td>① 预处理</td><td>导入语句必须合法（字符串字面量 + 分号），不误伤字符串中的 <code>import</code></td><td><code>SourcePreprocessor.TryParseImport</code>（<code>109-191</code>）</td><td>不匹配则保留原文，交给 Roslyn 报错</td></tr>
+<tr><td>② 导入解析</td><td>文件存在、路径可解析、无循环导入</td><td><code>ImportResolver.ResolveImportPath</code>（<code>97-122</code>）、<code>EnsureNoCycle</code>（<code>85-95</code>）</td><td><code>ScriptImportException</code>，消息含完整环链</td></tr>
+<tr><td>③ 编译</td><td>类型/语法/引用正确</td><td><code>ScriptCompiler.Compile</code> 检查 <code>result.Success</code>（<code>83-87</code>）</td><td><code>ScriptCompilationException</code> 携带全部错误诊断</td></tr>
+<tr><td>④ 方法查找</td><td>名字存在、参数个数匹配、重载可区分</td><td><code>CompiledScript.FindMethod</code>（<code>205-261</code>）</td><td><code>ScriptInvocationException</code>，重载歧义时列出所有签名</td></tr>
+<tr><td>⑤ 生命周期</td><td>脚本/引擎释放后禁止继续调用</td><td><code>CompiledScript.ThrowIfDisposed</code>（<code>286</code>）、<code>ScriptEngine.ThrowIfDisposed</code>（<code>125</code>）</td><td><code>ObjectDisposedException</code>；<code>ProxyApiTests.cs:58-68</code> 验证代理同样失效</td></tr>
+<tr><td>⑥ 异常语义</td><td>脚本抛出的异常不被反射包装</td><td><code>CompiledScript.InvokeCore</code> 的 <code>ExceptionDispatchInfo.Capture(...).Throw()</code>（<code>152-155</code>）</td><td>宿主直接收到 <code>InvalidOperationException</code>（<code>ScriptEngineTests.cs:72-80</code>）</td></tr>
+<tr><td>⑦ 成员写入</td><td>只读字段/无 setter 属性不可写</td><td><code>CompiledScript.FindMember</code>（<code>266-284</code>）</td><td><code>ScriptInvocationException</code> 指明成员名与原因</td></tr>
+</tbody></table>
+<p>注意「存储通用、语义由调用者解释」在宿主 API 层的体现：<code>HostVariableStore</code> 只做 <code>object?</code> 存取（<code>HostVariableStore.cs:19-36</code>），类型解释交给 <code>Get&lt;T&gt;</code> 的调用点；<code>CompiledScript.ConvertResult&lt;T&gt;</code> 同理（<code>159-160</code>）。这保持了桥层无业务语义。</p>
+<h2><span class="sec-no">5</span>5. 架构评估</h2>
+<h3>优势（均有代码依据）</h3>
+<ol>
+<li><strong>零类型转换层</strong>：脚本与宿主交换的是 CLR 对象，<code>Invoke&lt;T&gt;</code> 只做强转（<code>CompiledScript.cs:159-160</code>）。设计文档 <code>docs/设计文档.md:9-10</code> 把这条列为核心目标，代码中没有自定义值包装类。</li>
+<li><strong>依赖方向单向、底层无业务污染</strong>：<code>Preprocessing</code>/<code>Importing</code>/<code>Compilation</code> 三层不含任何宿主 API 类型；<code>ScriptCompiler</code> 只认识 <code>ScriptSource</code> 与 Roslyn 类型（<code>ScriptCompiler.cs:1-8</code>）。因此每层可独立单测（<code>SourcePreprocessorTests</code>、<code>ImportResolverTests</code>、<code>ScriptCompilerTests</code> 分别对应）。</li>
+<li><strong>生命周期可控</strong>：<code>ScriptLoadContext</code> 可卸载（<code>ScriptLoadContext.cs:8</code>），<code>LoadedScriptAssembly.Dispose</code> 幂等（<code>29-33</code>），<code>ScriptEngine.Dispose</code> 统一释放脚本与变量存储（<code>ScriptEngine.cs:105-123</code>）。这是「脚本在宿主进程内运行」得以成立的前提。</li>
+<li><strong>错误信息可解释</strong>：环检测输出 <code>a.scs -&gt; b.scs -&gt; a.scs</code>（<code>ImportResolver.cs:93</code>），编译错误带文件名行列，重载歧义列出全部签名（<code>CompiledScript.cs:253-256</code>）。</li>
+</ol>
+<h3>代价（均有代码依据）</h3>
+<ol>
+<li><strong>方法查找的键可能碰撞</strong>：缓存键由 <code>cachePrefix + parameterCount + argumentTypes.FullName</code> 组成（<code>CompiledScript.cs:215-218</code>），<strong>不含方法名</strong>在 <code>cachePrefix</code> 以外的部分——<code>cachePrefix</code> 实际含 <code>typeName.methodName</code>（<code>198-199</code>），所以同类不同方法不冲突；但 <code>argumentTypes</code> 用 <code>Type.FullName</code> 拼接（<code>217</code>），不同程序集中同名全限类型理论上可碰撞。这是通用字符串键的固有代价。</li>
+<li><strong>重载过滤是「尽力而为」</strong>：<code>FindMethod</code> 只在 <code>matches.Length &gt; 1</code> 且传入 <code>argumentTypes</code> 时用 <code>IsAssignableFrom</code> 过滤（<code>239-250</code>），若过滤后仍不唯一就抛异常。例如 <code>Run(int)</code> 与 <code>Run(long)</code> 传 <code>int</code> 时两个都兼容，仍会报歧义——这是「不猜调用者意图」换来的确定性。</li>
+<li><strong>桥接暴露为静态可变全局表</strong>：<code>HostVariableStore.Stores</code> 是进程级静态字典（<code>HostVariableStore.cs:7</code>），<code>Initialize</code> 可被任意调用方以任意 ID 写入（<code>10-17</code>）。ID 隔离降低了串扰风险，但它不是真正的封装边界。</li>
+<li><strong>工作区改造暴露横向耦合</strong>：<code>Extensions.cs</code> 为访问 <code>FindStaticMethod</code>/<code>FindInstanceMethod</code>/<code>ThrowIfDisposed</code>，迫使 <code>CompiledScript</code> 三个成员从 <code>private</code> 改为 <code>internal</code>（diff <code>CompiledScript.cs:197,201,286</code>）。扩展到更多代理类型时，这类「为扩展而放宽可见性」会持续累积。</li>
+<li><strong>进行中的代理层有缺陷</strong>：<code>ScriptActionMethod&lt;T&gt;</code> 用开放泛型 <code>typeof(Action&lt;&gt;)</code> 调 <code>CreateDelegate</code>（<code>ScriptActionMethod.cs:34</code>），<code>ScriptObjectActionMethod</code> 用 <code>methodInfo.ReflectedType != typeof(void)</code> 判断返回类型（<code>ScriptObjectActionMethod.cs:13</code>），<code>ScriptObject</code> 有两个完全同签名的 <code>InvokeActionMethod</code>（<code>ScriptObject.cs:46,63</code>）。这些是转换未完成的中间态，不是设计结论。</li>
+</ol>
+<h2><span class="sec-no">6</span>6. 结论</h2>
+<p>CSharpScript 的架构可以概括为：<strong>把「脚本语言」问题彻底还原成「编译 + 加载 + 调用」的 CLR 问题</strong>，四层各自只解决一个不可再分的环节（文本→依赖、依赖→语法树、语法树→程序集、程序集→宿主对象）。当前唯一的架构张力在宿主 API 层：既有 <code>ScriptMethod</code>（反射调用，动态但慢）又新增 <code>ScriptActionMethod</code>（委托调用，快但需为每种签名建类），而 <code>StaticInvokeCore</code> 是两者之间被遗弃的中间形态。把这 24 个零调用者的 internal 重载清理掉、用统一的代理工厂收口，正是这条演化线的下一步。</p>
+      <footer style="margin-top:70px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><span>CSharpScript 架构实现分析 · 生成于 analysis/CSharpScript架构实现分析.md</span><span><a href="CSharpScript架构实现分析.html">架构实现</a> · <a href="CSharpScript架构演化分析.html">演化分析</a> · <a href="CSharpScript第一性原理与设计巧思.html">第一性原理与巧思</a></span></footer>
+    </div>
+  </main>
+</div>
+<script>
+/* ---------- 目录生成 + scrollspy ---------- */
+(function(){
+  var nav = document.getElementById('tocNav');
+  var sections = document.querySelectorAll('section[id]');
+  var html = '<div class="toc-label">目录</div>';
+  sections.forEach(function(s){
+    var no = s.querySelector('.sec-no');
+    var t = s.querySelector('h2');
+    if(!t) return;
+    var label = (no ? no.textContent + ' · ' : '') + t.textContent.replace(no ? no.textContent : '', '').trim();
+    html += '<a href="#' + s.id + '" data-target="' + s.id + '">' + label + '</a>';
+    s.querySelectorAll('h3').forEach(function(h3){
+      var id = s.id + '-' + h3.textContent.replace(/\s+/g,'').slice(0,8);
+      h3.id = id;
+      html += '<a class="l2" href="#' + id + '" data-target="' + id + '">' + h3.textContent + '</a>';
+    });
+  });
+  nav.innerHTML = html;
+  var links = nav.querySelectorAll('a');
+  var map = {};
+  links.forEach(function(a){ map[a.dataset.target] = a; });
+  var targets = [];
+  document.querySelectorAll('h2[id],h3[id],section[id]').forEach(function(el){ if(el.id) targets.push(el); });
+  window.addEventListener('scroll', function(){
+    var pos = window.scrollY + 90, current = null;
+    for(var i=0;i<targets.length;i++){
+      if(targets[i].offsetTop <= pos) current = targets[i];
+    }
+    links.forEach(function(a){ a.classList.remove('active'); });
+    if(current && map[current.id]) map[current.id].classList.add('active');
+  }, {passive:true});
+})();
+
+/* ---------- 巧思卡展开 ---------- */
+(function(){
+  document.querySelectorAll('.cv .cv-h').forEach(function(header){
+    header.addEventListener('click', function(){
+      header.parentElement.classList.toggle('open');
+    });
+  });
+})();
+
+/* ---------- 轻量代码高亮（Python / YAML） ---------- */
+(function(){
+  var KEYWORDS = new Set(("def class return import from if elif else for in not and or raise with try except lambda "+
+    "yield pass break continue global nonlocal del assert async await is None True False self super").split(' '));
+  var YAML_KEYS = new Set(("schema name version description objects relations functions actions properties type required "+
+    "from to ref runtime implementation model property_definitions object_types relation_types interaction_policies "+
+    "presentation_tools available_on context_input requires confirmation handler icon inputs effects summary params "+
+    "status details role code amount period date datetime string number boolean json money open mutable source "+
+    "id_field config database kind display_name type_policy mutability data_source instructions acyclic from_types "+
+    "to_types default message create_object update_object delete_object create_relation update_relation delete_relation").split(' '));
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function colorize(code, lang){
+    var out = '', i = 0, n = code.length;
+    var isYaml = lang === 'yaml';
+    while(i < n){
+      var c = code[i];
+      if(c === '#' && (i === 0 || code[i-1] === '\n')){
+        var j = code.indexOf('\n', i); if(j === -1) j = n;
+        out += '<span class="tok-c">' + esc(code.slice(i, j)) + '</span>'; i = j; continue;
+      }
+      if(c === '"' || c === "'"){
+        var q = c, j = i + 1;
+        while(j < n){ if(code[j] === q){ j++; break; } if(code[j] === '\\') j++; j++; }
+        out += '<span class="tok-s">' + esc(code.slice(i, j)) + '</span>'; i = j; continue;
+      }
+      if(/[0-9]/.test(c) || (c === '-' && /[0-9]/.test(code[i+1]||''))){
+        var j = i; while(j < n && /[0-9.\-]/.test(code[j])) j++;
+        out += '<span class="tok-n">' + esc(code.slice(i, j)) + '</span>'; i = j; continue;
+      }
+      if(/[A-Za-z_\u4e00-\u9fa5]/.test(c)){
+        var j = i; while(j < n && /[A-Za-z0-9_\u4e00-\u9fa5]/.test(code[j])) j++;
+        var word = code.slice(i, j);
+        var next = code[j] || '';
+        if(isYaml && next === ':' && YAML_KEYS.has(word)) out += '<span class="tok-k">' + esc(word) + '</span>';
+        else if(!isYaml && KEYWORDS.has(word)) out += '<span class="tok-k">' + esc(word) + '</span>';
+        else if(/^[A-Z]/.test(word)) out += '<span class="tok-f">' + esc(word) + '</span>';
+        else out += esc(word);
+        i = j; continue;
+      }
+      if(c === '(' || c === ')' || c === '[' || c === ']' || c === '{' || c === '}'){
+        out += '<span class="tok-p">' + c + '</span>'; i++; continue;
+      }
+      out += esc(c); i++;
+    }
+    return out;
+  }
+  document.querySelectorAll('pre code[data-lang]').forEach(function(el){
+    el.innerHTML = colorize(el.textContent, el.dataset.lang);
+  });
+})();
+</script>
+</body>
+</html>

@@ -175,7 +175,7 @@ public sealed class CompiledScript : IDisposable
         }
     }
 
-    private static (string TypeName, string MethodName) SplitQualifiedName(string qualifiedName)
+    internal static (string TypeName, string MethodName) SplitQualifiedName(string qualifiedName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(qualifiedName);
         var separator = qualifiedName.LastIndexOf('.');
@@ -194,11 +194,11 @@ public sealed class CompiledScript : IDisposable
             ?? throw new ScriptInvocationException($"脚本中未找到类型 {typeName}");
     }
 
-    private MethodInfo FindStaticMethod(string typeName, string methodName, int? parameterCount, Type[]? argumentTypes = null) =>
+    internal MethodInfo FindStaticMethod(string typeName, string methodName, int? parameterCount, Type[]? argumentTypes = null) =>
         FindMethod(ResolveType(typeName), methodName, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy,
             parameterCount, argumentTypes, $"static:{typeName}.{methodName}");
 
-    private MethodInfo FindInstanceMethod(object instance, string methodName, int? parameterCount, Type[]? argumentTypes = null) =>
+    internal MethodInfo FindInstanceMethod(object instance, string methodName, int? parameterCount, Type[]? argumentTypes = null) =>
         FindMethod(instance.GetType(), methodName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy,
             parameterCount, argumentTypes, $"instance:{instance.GetType().FullName}.{methodName}");
 
@@ -283,5 +283,5 @@ public sealed class CompiledScript : IDisposable
         return member;
     }
 
-    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+    internal void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 }

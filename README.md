@@ -9,6 +9,7 @@
 - 脚本内所有声明自动公开，包括 `private` 成员，宿主可直接调用。
 - 新增 `import` 指令导入脚本文件；引用 C# 命名空间仍用 `using`。
 - 提供显式静态/实例调用 API 和 `ScriptMethod` / `ScriptObject` 代理，方法归属明确，不会误匹配同名方法。
+- 提供泛型委托代理：`CreateActionMethod` / `CreateFuncMethod` 等用 `typeof(T)` 精确查找、`CreateDelegate` 直接调用，绕开反射与装箱。
 - 编译后的程序集由可卸载的 `AssemblyLoadContext` 加载。
 
 ## 目录结构
@@ -92,6 +93,33 @@ var runInt = script.CreateMethod("Ops.Run", [typeof(int)]);
 var runText = engine.CreateMethod(script, "Ops", "Run", [typeof(string)]);
 ```
 
+### 泛型委托代理：无反射调用
+
+`CreateActionMethod` / `CreateFuncMethod` / `CreateAsyncActionMethod` / `CreateAsyncFuncMethod` 用泛型参数直接指定签名：先按 `typeof(T)` 精确查找方法，再用 `CreateDelegate` 绑定成强类型委托。调用时不走 `MethodInfo.Invoke`，没有参数装箱，也不会产生 `TargetInvocationException`。
+
+```csharp
+// void 方法：参数类型由泛型给出
+var reset = script.CreateActionMethod<int>("Counter.Reset");
+reset.Invoke(0);
+
+// 有返回值的方法：最后一个泛型参数是返回类型
+var add = script.CreateFuncMethod<int, int, int>("Calc.Add");
+int sum = add.Invoke(2, 3);
+
+// 异步方法
+var load = script.CreateAsyncFuncMethod<string, int>("Loader.LoadAsync");
+int value = await load.InvokeAsync("key");
+```
+
+每类代理都支持 0~5 个参数，并提供「类名 + 方法名」与「点分隔全名」两种重载。同名重载由泛型参数区分，不会猜测：
+
+```csharp
+var byInt = script.CreateFuncMethod<int, string>("Ops.Run");     // Run(int)
+var byText = script.CreateFuncMethod<string, string>("Ops.Run"); // Run(string)
+```
+
+与 `ScriptMethod` 的选择建议：需要运行时动态参数（`object[]`）用 `ScriptMethod`；签名在编译期已知、追求低开销用泛型委托代理。两者都在调用前检查脚本是否已释放。
+
 ### 调用脚本类实例与 ScriptObject
 
 实例方法不再自动创建实例。用 `CreateObject` 显式创建 `ScriptObject` 代理：
@@ -110,6 +138,14 @@ int value = counter.Get<int>("Value");              // 15
 counter.Set("_value", 100);                 // 写私有字段
 counter.Set("StepSize", 3);                 // 写可设置属性
 int next = counter.Invoke<int>("Next");     // 103
+```
+
+实例方法同样可绑定为泛型委托代理，委托会绑定到该 `ScriptObject` 持有的实例，重复创建会命中缓存：
+
+```csharp
+var add = counter.CreateActionMethod<int>("Add");
+add.Invoke(5);
+counter.InvokeActionMethod<int>("Add", 5);   // 等价的便捷写法
 ```
 
 也可以把已有实例传给底层重载：
@@ -207,8 +243,10 @@ CLI 按点分隔全名调用静态方法，类名必须显式写出。
 | `ScriptEngine` | 加载脚本与管理程序集生命周期，实现 `IDisposable`；`GetHostVariable` / `SetHostVariable` 读写主程序变量 |
 | `ScriptEngineOptions` | 配置搜索路径、附加程序集、`MetadataReference` 与初始 `HostVariables` |
 | `CompiledScript` | 脚本句柄，提供显式静态方法 `Invoke` / `InvokeAsync`、`CreateMethod`、`CreateObject` 及成员读写 |
-| `ScriptMethod` | 静态方法代理，由 `CreateMethod` 创建，`Invoke(参数)` 调用 |
-| `ScriptObject` | 实例对象代理，由 `CreateObject` 创建，提供 `Invoke` / `Get` / `Set` |
+| `ScriptMethod` | 静态方法代理，由 `CreateMethod` 创建，`Invoke(参数)` 调用（反射路径） |
+| `ScriptActionMethod<T…>` / `ScriptFuncMethod<T…,TResult>` | 泛型委托代理，由 `CreateActionMethod` / `CreateFuncMethod` 创建，强类型 `Invoke(参数)` |
+| `ScriptAsyncActionMethod<T…>` / `ScriptAsyncFuncMethod<T…,TResult>` | 异步泛型委托代理，由 `CreateAsyncActionMethod` / `CreateAsyncFuncMethod` 创建，`InvokeAsync(参数)` |
+| `ScriptObject` | 实例对象代理，由 `CreateObject` 创建，提供 `Invoke` / `Get` / `Set` / `CreateActionMethod<T>` |
 | `HostVars`（脚本内自动注入） | 脚本按名称读写主程序变量：`Get<T>` / `Set` |
 | `ScriptCompilationException` | 编译失败，携带 Roslyn 诊断列表 |
 | `ScriptImportException` | 导入路径不存在或循环导入 |
@@ -223,7 +261,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，76 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，86 个测试全部通过。
 
 ## 限制
 
