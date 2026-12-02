@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T02:58:37Z",
-  "updated_at": "2026-12-02T03:23:56Z",
+  "updated_at": "2026-12-02T03:50:23Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -35,9 +35,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "dbc056b80729915bea64ead73c9ab11c68250221e212145d7ee2eed0e7298119",
-      "size": 16285,
-      "normalized_sha256": "dbc056b80729915bea64ead73c9ab11c68250221e212145d7ee2eed0e7298119"
+      "sha256": "af63bde266cbbf8d4f22f66960f614453f1aa36660ba31d39779e49f22443b40",
+      "size": 16408,
+      "normalized_sha256": "af63bde266cbbf8d4f22f66960f614453f1aa36660ba31d39779e49f22443b40"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -263,27 +263,27 @@
     },
     "src/CSharpScript/ScriptObjectActionMethod.cs": {
       "role": "index",
-      "sha256": "8fc52ca195d824fa5284b3e6cc716f7640e81498bef8441b82471902a8f60aa4",
-      "size": 3393,
-      "normalized_sha256": "bdceca0fdd29f68b0f235838268b89c57226e01d545cb6f7357c80caeae13f02"
+      "sha256": "0a69fadc43179d3faba9ef7def549e120391b28c24e20d92c5009b587e959417",
+      "size": 3563,
+      "normalized_sha256": "5ad8ad79d37683ba5d4ce16e18b30df1b1ad73d63b7ccfe6e97f691f77e37b4d"
     },
     "src/CSharpScript/ScriptObjectAsyncActionMethod.cs": {
       "role": "index",
-      "sha256": "716d5fc9a4440677ee8745386eeb11ad193fa4a21dbbb61d67cbaa7c321cb364",
-      "size": 3486,
-      "normalized_sha256": "716d5fc9a4440677ee8745386eeb11ad193fa4a21dbbb61d67cbaa7c321cb364"
+      "sha256": "11c979a743baacee0533d8077c4bfb60526fc2696c6229d95153edf061b49c37",
+      "size": 3702,
+      "normalized_sha256": "11c979a743baacee0533d8077c4bfb60526fc2696c6229d95153edf061b49c37"
     },
     "src/CSharpScript/ScriptObjectAsyncFuncMethod.cs": {
       "role": "index",
-      "sha256": "3c95c1948dd74125427c9274d92310fe6ece9bbd25d7d496d97d147c67dfab1e",
-      "size": 3732,
-      "normalized_sha256": "3c95c1948dd74125427c9274d92310fe6ece9bbd25d7d496d97d147c67dfab1e"
+      "sha256": "1301290546aacf3a51fa7a73f6c66574ff62d51cd1a5bc71a4cabd8ab2a21799",
+      "size": 3948,
+      "normalized_sha256": "1301290546aacf3a51fa7a73f6c66574ff62d51cd1a5bc71a4cabd8ab2a21799"
     },
     "src/CSharpScript/ScriptObjectFuncMethod.cs": {
       "role": "index",
-      "sha256": "71f4a0933d8d2df080cb6570109bbffcaa79641e57d8d0362640582a1424cd0a",
-      "size": 3498,
-      "normalized_sha256": "71f4a0933d8d2df080cb6570109bbffcaa79641e57d8d0362640582a1424cd0a"
+      "sha256": "13b09db68f12b325addc754ff9d25d9218299e6d65163ab6ca7a760582e68f3b",
+      "size": 3714,
+      "normalized_sha256": "13b09db68f12b325addc754ff9d25d9218299e6d65163ab6ca7a760582e68f3b"
     },
     "src/CSharpScript/TypesHelper.cs": {
       "role": "index",
