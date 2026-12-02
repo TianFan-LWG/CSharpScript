@@ -417,4 +417,56 @@ public class GenericProxyTests
 
         Assert.Equal(5, box.Get<int>("V"));
     }
+
+    [Fact]
+    public void StaticProxies_AreCachedPerScript()
+    {
+        const string source = "public static class S { private static int _v; public static void Set(int x) => _v = x; public static int Get() => _v; }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("static-cache.scs", source);
+
+        Assert.Same(script.CreateActionMethod<int>("S", "Set"), script.CreateActionMethod<int>("S", "Set"));
+        Assert.Same(script.CreateActionMethod<int>("S.Set"), script.CreateActionMethod<int>("S.Set"));
+        Assert.Same(script.CreateFuncMethod<int>("S.Get"), script.CreateFuncMethod<int>("S.Get"));
+        Assert.NotSame((object)script.CreateActionMethod<int>("S", "Set"), (object)script.CreateFuncMethod<int>("S.Get"));
+    }
+
+    [Fact]
+    public void StaticInvoke_CoverSyncFamilies()
+    {
+        const string source = """
+            public static class S
+            {
+                private static int _v;
+                public static void Set(int x) => _v = x;
+                public static int Get() => _v;
+                public static int Add(int a, int b) => a + b;
+            }
+            """;
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("static-invoke.scs", source);
+
+        script.InvokeAction<int>("S", "Set", 7);
+
+        Assert.Equal(7, script.InvokeFunc<int>("S", "Get"));
+        Assert.Equal(9, script.InvokeFunc<int, int, int>("S", "Add", 4, 5));
+    }
+
+    [Fact]
+    public async Task StaticInvoke_CoverAsyncFamilies()
+    {
+        const string source = """
+            public static class A
+            {
+                public static async Task Mark() { await Task.Yield(); }
+                public static async Task<int> GetAsync(int x) { await Task.Yield(); return x + 1; }
+            }
+            """;
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("static-async-invoke.scs", source);
+
+        await script.InvokeAsyncAction("A", "Mark");
+
+        Assert.Equal(4, await script.InvokeAsyncFunc<int, int>("A", "GetAsync", 3));
+    }
 }

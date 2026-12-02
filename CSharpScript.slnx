@@ -4,6 +4,7 @@
     <Project Path="src/CSharpScript/CSharpScript.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/CSharpScript.Benchmarks/CSharpScript.Benchmarks.csproj" />
     <Project Path="tests/CSharpScript.Tests/CSharpScript.Tests.csproj" />
   </Folder>
 </Solution>

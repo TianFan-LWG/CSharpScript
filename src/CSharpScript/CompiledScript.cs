@@ -26,6 +26,12 @@ public sealed class CompiledScript : IDisposable
         }
     }
 
+    /// <summary>
+    /// 静态方法强类型代理缓存，键为"类型名.方法名:家族:泛型形状"，由 <see cref="ScriptFuncHelper"/> 维护。
+    /// 随 Dispose 清空，避免代理把 collectible 程序集钉在内存里。
+    /// </summary>
+    internal ConcurrentDictionary<string, object> StaticProxies { get; } = new(StringComparer.Ordinal);
+
     public object? Invoke(string typeName, string methodName, params object?[]? args)
     {
         var method = FindStaticMethod(typeName, methodName, args?.Length, GetArgumentTypes(args));
@@ -139,6 +145,8 @@ public sealed class CompiledScript : IDisposable
         }
 
         _disposed = true;
+        StaticProxies.Clear();
+        _methodCache.Clear();
         _assembly.Dispose();
     }
 
