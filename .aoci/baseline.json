@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T02:58:37Z",
-  "updated_at": "2026-12-02T04:17:18Z",
+  "updated_at": "2026-12-02T08:28:57Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -29,15 +29,15 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "b4546a11dac6731e79f1ec7a6e43ea9849a0c5543124e6c87e66d919f03b0acd",
-      "size": 11622,
-      "normalized_sha256": "5de94107b87c75b592687a5f61ca0269857d7a4cf9dc7586928394b986b4efef"
+      "sha256": "8f68ca59bb0c904fed16178e80bff502026b61dd0c6385d7fc5b3918c21916b7",
+      "size": 12036,
+      "normalized_sha256": "43f6a3eb69520f6664351c44a8453223d9dd60395e56bb4855641e479ebba6c0"
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "8af46821bfe5a41271c8e6cf7ad9f131e41179b51fe01c9a36a30c0de9294367",
-      "size": 16111,
-      "normalized_sha256": "8af46821bfe5a41271c8e6cf7ad9f131e41179b51fe01c9a36a30c0de9294367"
+      "sha256": "9f60d1082e78091985f486674bc3fc8e80dba921fd2776f721bc0f4e7c484b8c",
+      "size": 16249,
+      "normalized_sha256": "9f60d1082e78091985f486674bc3fc8e80dba921fd2776f721bc0f4e7c484b8c"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -257,9 +257,9 @@
     },
     "src/CSharpScript/ScriptObject.cs": {
       "role": "index",
-      "sha256": "6036caea28bcbd548600e558e3584886c7221a99c1f301bc71b6b2290f89e670",
-      "size": 16274,
-      "normalized_sha256": "d60388765e0d632a6a56af17ced0f08f80d48e7f83af80cc4a0ac97f2f2257f8"
+      "sha256": "b4e666d17659395b7ccdae00b2b113fa9f4e451d1d82819b73cf6ee9543c5ffa",
+      "size": 19678,
+      "normalized_sha256": "b4e666d17659395b7ccdae00b2b113fa9f4e451d1d82819b73cf6ee9543c5ffa"
     },
     "src/CSharpScript/ScriptObjectActionMethod.cs": {
       "role": "index",
@@ -311,9 +311,9 @@
     },
     "tests/CSharpScript.Tests/GenericProxyTests.cs": {
       "role": "observe",
-      "sha256": "14afb88b21366a75fc48cca4af6a28f74a8a1103decc32331ed9db588a5400b2",
-      "size": 8869,
-      "normalized_sha256": "2048d388eea12edda65ffde990c4418f0e34d284f11a8a189f133c767de1f8be"
+      "sha256": "e521b9038571e2ba7f3b0ca4294fa20ceb9f91e0f866a6d5a0d7aee3eeabfd6d",
+      "size": 10772,
+      "normalized_sha256": "e521b9038571e2ba7f3b0ca4294fa20ceb9f91e0f866a6d5a0d7aee3eeabfd6d"
     },
     "tests/CSharpScript.Tests/HostState.cs": {
       "role": "observe",
