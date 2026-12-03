@@ -9,7 +9,6 @@ public sealed class ImportResolver
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private readonly IReadOnlyList<string> _searchPaths;
-    private readonly Dictionary<string, ScriptSource> _cache = new(PathComparer);
 
     public ImportResolver(IEnumerable<string>? searchPaths = null)
     {
@@ -21,7 +20,9 @@ public sealed class ImportResolver
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var fullPath = Path.GetFullPath(path);
         var output = new List<ScriptSource>();
-        VisitFile(fullPath, output, []);
+        // 缓存只在单次解析内生效：脚本热更需要每次加载都读取磁盘上的最新内容，
+        // 跨调用的缓存会让新版本拿到旧源码。
+        VisitFile(fullPath, output, [], new Dictionary<string, ScriptSource>(PathComparer));
         return output;
     }
 
@@ -33,14 +34,14 @@ public sealed class ImportResolver
         var directory = baseDirectory ?? Directory.GetCurrentDirectory();
         var virtualPath = Path.GetFullPath(Path.Combine(directory, name));
         var output = new List<ScriptSource>();
-        VisitSource(virtualPath, text, output, []);
+        VisitSource(virtualPath, text, output, [], new Dictionary<string, ScriptSource>(PathComparer));
         return output;
     }
 
-    private void VisitFile(string path, List<ScriptSource> output, List<string> stack)
+    private void VisitFile(string path, List<ScriptSource> output, List<string> stack, Dictionary<string, ScriptSource> cache)
     {
         var canonical = Path.GetFullPath(path);
-        if (_cache.TryGetValue(canonical, out var cached))
+        if (cache.TryGetValue(canonical, out var cached))
         {
             if (output.All(x => !PathComparer.Equals(x.Path, canonical)))
             {
@@ -58,10 +59,10 @@ public sealed class ImportResolver
         }
 
         var text = File.ReadAllText(canonical);
-        VisitSource(canonical, text, output, stack);
+        VisitSource(canonical, text, output, stack, cache);
     }
 
-    private void VisitSource(string canonical, string text, List<ScriptSource> output, List<string> stack)
+    private void VisitSource(string canonical, string text, List<ScriptSource> output, List<string> stack, Dictionary<string, ScriptSource> cache)
     {
         stack.Add(canonical);
         var preprocessed = SourcePreprocessor.Preprocess(text);
@@ -69,13 +70,13 @@ public sealed class ImportResolver
         foreach (var import in preprocessed.Imports)
         {
             var resolved = ResolveImportPath(import.Path, canonical);
-            VisitFile(resolved, output, stack);
+            VisitFile(resolved, output, stack, cache);
         }
 
         stack.RemoveAt(stack.Count - 1);
 
         var source = new ScriptSource(canonical, preprocessed.Source);
-        _cache[canonical] = source;
+        cache[canonical] = source;
         if (output.All(x => !PathComparer.Equals(x.Path, canonical)))
         {
             output.Add(source);
