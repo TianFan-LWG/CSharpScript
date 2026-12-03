@@ -173,38 +173,69 @@ public sealed class InteractiveSession : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// <c>mov</c> 的目标与来源都支持成员访问：点号前是变量名，点号后是成员路径。
+    /// 目标写成 <c>变量.成员</c> 时是写入（变量必须已存在），写成 <c>变量</c> 时是整体赋值。
+    /// </summary>
     private bool Move(IReadOnlyList<CommandToken> tokens)
     {
         if (tokens.Count != 3)
         {
-            throw new CliUsageException("用法: mov <目标变量> <来源>，来源可为变量名、数字、true/false 或双引号字符串");
+            throw new CliUsageException(
+                "用法: mov <目标> <来源>，目标与来源可为 变量名 或 变量名.成员；来源另可为数字、true/false 或双引号字符串");
         }
 
-        var name = tokens[1].Text;
-        ValidateName(name);
+        var target = tokens[1].Text;
+        var reference = ParseVariableRef(target);
         var value = ResolveArgument(tokens[2]);
-        Store(name, value);
+        Assign(reference, value);
 
-        _output.WriteLine($"已赋值 {name} = {Describe(value)}");
+        _output.WriteLine($"已赋值 {target} = {Describe(value)}");
         return true;
     }
 
+    private void Assign(VariableRef target, object? value)
+    {
+        if (!target.HasMember)
+        {
+            ValidateName(target.Name);
+            Store(target.Name, value);
+            return;
+        }
+
+        // 成员赋值是改已有变量内部的状态，不新建变量。
+        if (!Exists(target.Name))
+        {
+            throw new CliUsageException($"成员赋值要求变量已存在: {target.Name}");
+        }
+
+        WriteMember(GetVariable(target.Name), target.Name, target.MemberPath!, value);
+    }
+
     /// <summary>
-    /// 输出变量值，可一次给多个变量。变量名省略 <c>$</c> 时按带前缀的名字再找一次。
+    /// 输出变量值，可一次给多个变量。变量名省略 <c>$</c> 时按带前缀的名字再找一次；
+    /// 支持 <c>变量.成员</c> 读取成员值。
     /// </summary>
     private bool Print(IReadOnlyList<CommandToken> tokens)
     {
         if (tokens.Count < 2)
         {
-            throw new CliUsageException("用法: print <变量名> [变量名...]");
+            throw new CliUsageException("用法: print <变量名[.成员]> [变量名[.成员]...]");
         }
 
         // 先把名字全部解析完再输出，避免中途报错时只吐了一半。
-        var names = tokens.Skip(1).Select(token => ResolveVariableName(token.Text)).ToArray();
-        foreach (var name in names)
+        var references = tokens.Skip(1).Select(token =>
         {
-            _variables.TryGetValue(name, out var value);
-            _output.WriteLine($"{name} = {FormatPrintable(value)}");
+            var reference = ParseVariableRef(token.Text);
+            return reference with { Name = ResolveVariableName(reference.Name) };
+        }).ToArray();
+
+        foreach (var reference in references)
+        {
+            var label = reference.HasMember
+                ? $"{reference.Name}.{reference.MemberPath}"
+                : reference.Name;
+            _output.WriteLine($"{label} = {FormatPrintable(ReadVariable(reference))}");
         }
 
         return true;
@@ -271,8 +302,9 @@ public sealed class InteractiveSession : IDisposable
               obj <变量名> <脚本变量> <类型名> [参数...]   创建脚本类型实例，变量名必须显式给出
               func <变量名> <脚本变量> <类型名.方法名> [参数个数]
                                                           创建静态方法句柄，变量名必须显式给出
-              mov <目标变量> <来源>                       把来源赋给变量，来源可为变量名、数字、true/false 或双引号字符串
-              print <变量名> [变量名...]                  输出变量值
+              mov <目标> <来源>                           把来源赋给目标，目标与来源可为 变量名 或 变量名.成员
+                                                          来源另可为数字、true/false 或双引号字符串
+              print <变量名[.成员]> [变量名[.成员]...]    输出变量或成员的值
               vars                                        列出临时变量
               rm <变量名>                                 移除临时变量
               help | ?                                    显示本帮助
@@ -285,14 +317,20 @@ public sealed class InteractiveSession : IDisposable
               <对象变量>.Invoke <方法名> [参数...]         调用对象方法
               <对象变量>.<方法名> [参数...]                同上，可省略 Invoke
 
-            变量名：可带 $ 前缀（默认变量名都带），其余必须是合法标识符且不能与命令同名。
+            变量名：可带 $ 前缀（默认变量名都带），其余必须是合法标识符且不能与命令同名；
+                    点号是成员访问符，变量名里不允许出现点号。
+
+            成员访问：<变量>.<成员>
+              对象变量：读写脚本对象的公开字段与属性，如 mov a $counter.Value
+              脚本变量：读写静态成员，须写成 <脚本变量>.<类型名>.<成员名>
+              其他变量：读写宿主对象（含调用结果）的公开字段与属性，支持多级如 $a.X.Y
 
             内置变量：$result 保存最近一次调用的返回值，$error 保存最近一次失败的异常，
                      两者互斥，成功调用会清掉 $error，失败调用会清掉 $result。
 
             参数规则：类型名、方法名、脚本路径、变量名直接写，无需引号；
                      实参中数字与 true/false 按字面量，双引号包裹按字符串，
-                     其余一律当临时变量名解析（$变量名 写法同样可用）。
+                     其余一律当变量引用解析（$变量名 与 变量.成员 写法同样可用）。
             """);
         return true;
     }
@@ -473,10 +511,16 @@ public sealed class InteractiveSession : IDisposable
     }
 
     /// <summary>
-    /// 变量名允许 <c>$</c> 前缀（默认变量名统一用该形式），其后的部分必须是合法标识符且不能与命令同名。
+    /// 变量名允许 <c>$</c> 前缀（默认变量名统一用该形式），其后的部分必须是合法标识符且不能与命令同名；
+    /// 点号是成员访问符，不能出现在变量名里。
     /// </summary>
     private static void ValidateName(string name)
     {
+        if (name.Contains('.'))
+        {
+            throw new CliUsageException($"变量名不能包含点号: {name}，点号用于访问成员（如 mov a b.Num）");
+        }
+
         var bare = name.Length > 1 && name[0] == '$' ? name[1..] : name;
 
         if (string.IsNullOrEmpty(bare) ||
@@ -501,7 +545,7 @@ public sealed class InteractiveSession : IDisposable
 
     /// <summary>
     /// 实参解析：双引号包裹一律按字符串；数字与 true/false 按字面量；
-    /// 其余（含 <c>$变量名</c> 写法）一律当临时变量名，不存在则报错。
+    /// 其余（含 <c>$变量名</c>、<c>变量.成员</c> 写法）一律当变量引用，不存在则报错。
     /// </summary>
     private object? ResolveArgument(CommandToken token)
     {
@@ -515,12 +559,130 @@ public sealed class InteractiveSession : IDisposable
             return literal;
         }
 
-        if (_variables.TryGetValue(token.Text, out var value))
+        var reference = ParseVariableRef(token.Text);
+        if (!Exists(reference.Name))
+        {
+            throw new CliUsageException(reference.HasMember
+                ? $"未找到临时变量: {reference.Name}"
+                : $"未找到临时变量: {reference.Name}，字符串参数请用双引号包裹");
+        }
+
+        return ReadVariable(reference);
+    }
+
+    private bool Exists(string name) =>
+        _variables.ContainsKey(name) || _variables.ContainsKey("$" + name);
+
+    /// <summary>
+    /// 变量引用：点号前是变量名，点号后是成员路径（成员路径自身可再含点号，
+    /// 例如脚本变量的 <c>类型名.成员名</c>）。
+    /// </summary>
+    private readonly record struct VariableRef(string Name, string? MemberPath)
+    {
+        public bool HasMember => MemberPath is not null;
+    }
+
+    private static VariableRef ParseVariableRef(string text)
+    {
+        var separator = text.IndexOf('.');
+        if (separator < 0)
+        {
+            return new VariableRef(text, null);
+        }
+
+        if (separator == 0 || separator == text.Length - 1)
+        {
+            throw new CliUsageException($"变量引用无效: {text}，应为 变量名.成员名");
+        }
+
+        return new VariableRef(text[..separator], text[(separator + 1)..]);
+    }
+
+    /// <summary>按名字取变量：先精确匹配，再尝试补 <c>$</c> 前缀。</summary>
+    private object? GetVariable(string name)
+    {
+        if (_variables.TryGetValue(name, out var value))
         {
             return value;
         }
 
-        throw new CliUsageException($"未找到临时变量: {token.Text}，字符串参数请用双引号包裹");
+        if (_variables.TryGetValue("$" + name, out value))
+        {
+            return value;
+        }
+
+        throw new CliUsageException($"未找到临时变量: {name}");
+    }
+
+    private object? ReadVariable(VariableRef reference)
+    {
+        var value = GetVariable(reference.Name);
+        return reference.HasMember
+            ? ReadMember(value, reference.Name, reference.MemberPath!)
+            : value;
+    }
+
+    /// <summary>
+    /// 成员读取：脚本对象走实例成员缓存，脚本句柄走静态成员缓存
+    /// （成员路径须为 <c>类型名.成员名</c>），其余宿主 .NET 对象走逐级反射。
+    /// </summary>
+    private static object? ReadMember(object? target, string variableName, string memberPath)
+    {
+        if (target is null)
+        {
+            throw new CliUsageException($"临时变量 {variableName} 的值为 null，无法访问成员 {memberPath}");
+        }
+
+        return target switch
+        {
+            ScriptObject instance => instance.Get(memberPath),
+            CompiledScript script => ReadStaticMember(script, variableName, memberPath),
+            _ => MemberPathAccessor.Read(target, memberPath)
+        };
+    }
+
+    private static void WriteMember(object? target, string variableName, string memberPath, object? value)
+    {
+        if (target is null)
+        {
+            throw new CliUsageException($"临时变量 {variableName} 的值为 null，无法访问成员 {memberPath}");
+        }
+
+        switch (target)
+        {
+            case ScriptObject instance:
+                instance.Set(memberPath, value);
+                break;
+
+            case CompiledScript script:
+                WriteStaticMember(script, variableName, memberPath, value);
+                break;
+
+            default:
+                MemberPathAccessor.Write(target, memberPath, value);
+                break;
+        }
+    }
+
+    private static object? ReadStaticMember(CompiledScript script, string variableName, string memberPath)
+    {
+        RequireStaticMemberPath(variableName, memberPath);
+        return script.GetStatic(memberPath);
+    }
+
+    private static void WriteStaticMember(CompiledScript script, string variableName, string memberPath, object? value)
+    {
+        RequireStaticMemberPath(variableName, memberPath);
+        script.SetStatic(memberPath, value);
+    }
+
+    private static void RequireStaticMemberPath(string variableName, string memberPath)
+    {
+        if (!memberPath.Contains('.'))
+        {
+            throw new CliUsageException(
+                $"脚本变量 {variableName} 只能访问静态成员，请写成 {variableName}.类型名.{memberPath}");
+        }
     }
 
     /// <summary>

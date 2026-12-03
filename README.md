@@ -289,12 +289,12 @@ $result : Int32
 | `load <脚本路径> [变量名]` | 加载脚本，默认变量名取文件名并加 `$` 前缀 |
 | `obj <变量名> <脚本变量> <类型名> [参数...]` | 创建脚本类型实例，变量名必须显式写出 |
 | `func <变量名> <脚本变量> <类名.方法名> [参数个数]` | 创建静态方法句柄，变量名必须显式写出 |
-| `mov <目标变量> <来源>` | 赋值，来源可为变量名、数字、`true`/`false` 或双引号字符串 |
-| `print <变量名> [变量名...]` | 输出变量值，可一次给多个 |
+| `mov <目标> <来源>` | 赋值，目标与来源可为 `变量名` 或 `变量名.成员`，来源另可为数字、`true`/`false` 或双引号字符串 |
+| `print <变量名[.成员]> [...]` | 输出变量或成员的值，可一次给多个 |
 | `vars` / `rm <变量名>` | 列出 / 移除临时变量 |
 | `help` / `exit` | 显示帮助 / 退出 |
 
-`obj` 与 `func` 的第一个参数就是新变量名，没有默认名字；变量名可带 `$` 前缀（默认名一律带），不带也能用，但必须是合法标识符且不能与命令同名。
+`obj` 与 `func` 的第一个参数就是新变量名，没有默认名字；变量名可带 `$` 前缀（默认名一律带），不带也能用，但必须是合法标识符且不能与命令同名。**点号是成员访问符，变量名里不允许出现点号**，`load a.b.scs` 这类名字会被拒绝。
 
 调用行按 `CompiledScript` → `ScriptMethod` → `ScriptObject` 的顺序分派：脚本可用 `$main.Invoke BasicSample.Add 2 3` 或省略 `Invoke` 写 `$main.BasicSample.Add 2 3`；方法句柄用 `$run.Invoke`；对象用 `$counter.Add 5` 或 `$counter.Invoke Add 5`。
 
@@ -310,6 +310,23 @@ $result : Int32
 ```
 
 `mov` 是浅赋值：赋值脚本或对象变量时两个名字指向同一实例，`mov c $counter` 之后 `c.Add 5` 与 `$counter.Add 5` 改的是同一个对象。
+
+`mov` 与 `print` 都支持成员访问，点号前是变量名、点号后是成员路径：`mov a b.Num` 把 `b` 的 `Num` 成员读出来赋给 `a`，`mov b.Num a` 把 `a` 的值写进 `b` 的 `Num` 成员。
+
+```text
+> obj $counter $main Counter 10
+已创建对象 Counter → $counter
+> mov $v $counter.Value
+已赋值 $v = Int32
+> print $v
+$v = 10
+> mov $counter.StepSize 5
+已赋值 $counter.StepSize = Int32
+> $counter.Next
+=> 15
+```
+
+成员来源按变量类型分流：脚本对象走实例成员缓存（公开字段与属性）；脚本句柄走静态成员缓存，必须写全 `变量.类型名.成员名`；其他宿主对象（含调用结果）走反射，支持多级路径如 `$obj.Items.Count`。写入要求该变量已存在，只读成员（无 setter 的属性、`readonly` 字段）会直接报错。
 
 `print` 输出变量的值，一次可以给多个：标量按调用结果同样的格式（字符串带引号），脚本 / 方法 / 对象给 `Script(…)` / `Method(…)` / `Object(…)` 摘要，`$error` 给异常类型加消息。变量名可以省掉 `$` 前缀，`print counter` 会去匹配 `$counter`。
 
@@ -348,7 +365,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，152 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，160 个测试全部通过。
 
 ## 限制
 

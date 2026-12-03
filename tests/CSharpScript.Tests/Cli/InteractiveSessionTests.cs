@@ -274,6 +274,156 @@ public class InteractiveSessionTests
         Assert.False(tokens[1].IsStringLiteral);
     }
 
+    [Fact]
+    public async Task MoveCommand_ReadsObjectMember()
+    {
+        var (_, output, error) = await RunAsync(
+            $"""
+             load "{InstanceScript}"
+             obj $counter $main Counter 10
+             mov $v $counter.Value
+             print $v
+             $counter.Add $v
+             exit
+             """);
+
+        Assert.Contains("已赋值 $v = Int32", output);
+        Assert.Contains("$v = 10", output);
+        Assert.Contains("=> 20", output);
+        Assert.Empty(error);
+    }
+
+    [Fact]
+    public async Task MoveCommand_WritesObjectMember()
+    {
+        var (_, output, error) = await RunAsync(
+            $"""
+             load "{InstanceScript}"
+             obj $counter $main Counter 10
+             mov $counter.StepSize 5
+             $counter.Next
+             print $counter.StepSize
+             exit
+             """);
+
+        Assert.Contains("已赋值 $counter.StepSize = Int32", output);
+        Assert.Contains("=> 15", output);
+        Assert.Contains("$counter.StepSize = 5", output);
+        Assert.Empty(error);
+    }
+
+    [Fact]
+    public async Task MoveCommand_ReadsAndWritesStaticMember()
+    {
+        using var temp = new TempDirectory();
+        var config = WriteConfig(temp);
+        var (_, output, error) = await RunAsync(
+            $"""
+             load "{config}" cfg
+             mov $v cfg.Config.Version
+             print $v
+             mov cfg.Config.Version 9
+             print cfg.Config.Version
+             mov cfg.Config.Only 2
+             mov $w cfg.Version
+             exit
+             """);
+
+        Assert.Contains("$v = 1", output);
+        Assert.Contains("cfg.Config.Version = 9", output);
+        Assert.Contains("成员 Only 没有 setter", error);
+        Assert.Contains("脚本变量 cfg 只能访问静态成员", error);
+    }
+
+    [Fact]
+    public async Task MoveCommand_ReadsHostObjectMember()
+    {
+        var (_, output, error) = await RunAsync(
+            """
+            mov $text "abcdef"
+            mov $length $text.Length
+            print $length
+            mov $text.Length 1
+            exit
+            """);
+
+        Assert.Contains("$length = 6", output);
+        Assert.Contains("String.Length 没有 setter", error);
+    }
+
+    [Fact]
+    public async Task MoveCommand_RejectsDotInVariableName()
+    {
+        using var temp = new TempDirectory();
+        var kit = WriteKit(temp);
+        var (_, _, error) = await RunAsync(
+            $"""
+             load "{kit}" a.b
+             obj x.y $main Counter
+             mov c.d 1
+             exit
+             """);
+
+        // 点号一律优先解释为成员访问，所以只有 load/obj/func 的命名位置会走到命名校验。
+        Assert.Contains("变量名不能包含点号: a.b", error);
+        Assert.Contains("变量名不能包含点号: x.y", error);
+        Assert.Contains("成员赋值要求变量已存在: c", error);
+    }
+
+    [Fact]
+    public async Task MoveCommand_MemberTargetRequiresExistingVariable()
+    {
+        var (_, _, error) = await RunAsync("mov $missing.Num 1\nexit\n");
+
+        Assert.Contains("成员赋值要求变量已存在: $missing", error);
+    }
+
+    [Fact]
+    public async Task Print_ReadsMemberValue()
+    {
+        var (_, output, error) = await RunAsync(
+            $"""
+             load "{InstanceScript}"
+             obj $counter $main Counter 10
+             $counter.Add 5
+             print counter.Value
+             exit
+             """);
+
+        Assert.Contains("$counter.Value = 15", output);
+        Assert.Empty(error);
+    }
+
+    [Fact]
+    public async Task Argument_AcceptsMemberReference()
+    {
+        using var temp = new TempDirectory();
+        var kit = WriteKit(temp);
+        var (_, output, error) = await RunAsync(
+            $"""
+             load "{kit}" k
+             mov $pair "abc"
+             k.Invoke Kit.Sum $pair.Length 1
+             exit
+             """);
+
+        Assert.Contains("=> 4", output);
+        Assert.Empty(error);
+    }
+
+    private static string WriteConfig(TempDirectory temp) => temp.Write(
+        "config.scs",
+        """
+        public static class Config
+        {
+            public static int Version = 1;
+
+            public static string Name { get; set; } = "v1";
+
+            public static int Only { get; } = 7;
+        }
+        """);
+
     private static string WriteKit(TempDirectory temp) => temp.Write(
         "kit.scs",
         """
@@ -485,6 +635,6 @@ public class InteractiveSessionTests
     {
         var (_, _, error) = await RunAsync("print\nexit\n");
 
-        Assert.Contains("用法: print <变量名> [变量名...]", error);
+        Assert.Contains("用法: print <变量名[.成员]>", error);
     }
 }
