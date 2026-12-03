@@ -9,7 +9,7 @@
 - 访问修饰符遵循标准 C# 语义：宿主可调用的成员显式声明 `public`；`private` 等非公开成员只在脚本内部可见。
 - 新增 `import` 指令导入脚本文件；引用 C# 命名空间仍用 `using`。
 - 提供显式静态/实例调用 API 和 `ScriptMethod` / `ScriptObject` 代理，方法归属明确，不会误匹配同名方法。
-- 提供泛型委托代理：`CreateActionMethod` / `CreateFuncMethod` 等用 `typeof(T)` 精确查找、`CreateDelegate` 直接调用，绕开反射与装箱。
+- 提供泛型委托代理：`CreateActionMethod` / `CreateFuncMethod` 等用 `typeof(T)` 定位重载、`CreateDelegate` 直接调用，绕开反射与装箱。
 - 编译后的程序集由可卸载的 `AssemblyLoadContext` 加载。
 
 ## 目录结构
@@ -18,8 +18,10 @@
 src/CSharpScript/         核心库：预处理、导入解析、编译、宿主 API
 src/CSharpScript.Cli/     命令行：一次性调用与交互模式
 tests/CSharpScript.Tests/ xUnit 单元测试与集成测试
+tests/CSharpScript.Benchmarks/ BenchmarkDotNet 基准测试（静态/实例调用开销）
 samples/                  示例脚本
 docs/设计文档.md           设计方案
+docs/基准测试报告.md       基准测试数据
 ```
 
 ## 快速开始
@@ -95,7 +97,7 @@ var runText = engine.CreateMethod(script, "Ops", "Run", [typeof(string)]);
 
 ### 泛型委托代理：无反射调用
 
-`CreateActionMethod` / `CreateFuncMethod` / `CreateAsyncActionMethod` / `CreateAsyncFuncMethod` 用泛型参数直接指定签名：先按 `typeof(T)` 精确查找方法，再用 `CreateDelegate` 绑定成强类型委托。调用时不走 `MethodInfo.Invoke`，没有参数装箱，也不会产生 `TargetInvocationException`。
+`CreateActionMethod` / `CreateFuncMethod` / `CreateAsyncActionMethod` / `CreateAsyncFuncMethod` 用泛型参数直接指定签名：先按 `typeof(T)` 定位匹配的重载（实参类型须可赋值给形参），再用 `CreateDelegate` 绑定成强类型委托。调用时不走 `MethodInfo.Invoke`，没有参数装箱，也不会产生 `TargetInvocationException`。
 
 ```csharp
 // void 方法：参数类型由泛型给出
@@ -136,13 +138,13 @@ int value = counter.Get<int>("Value");              // 15
 
 ```csharp
 counter.Set("StepSize", 100);               // 写公开属性
-int next = counter.Invoke<int>("Next");     // 103
+int next = counter.Invoke<int>("Next");     // 115
 // counter.Set("_value", 1);                // 私有字段不可访问，抛 ScriptInvocationException
 ```
 
 `Get<T>` / `Set<T>` 首次访问时按成员与参数类型创建强类型委托并缓存：属性直接绑定原生 getter / setter 方法，字段（无可绑定的方法）用表达式树编译读写，类型转换场景回退到表达式委托。后续调用不再做反射查找，只付一次普通委托调用成本。
 
-静态公开字段与属性用 `CompiledScript` 的 `GetStatic` / `SetStatic`（见 `ScriptMemberHelper.cs`），按「类型名 + 成员名」定位，同样只有 `public` 静态成员可访问：
+静态公开字段与属性用 `ScriptMemberHelper` 为 `CompiledScript` 提供的扩展成员 `GetStatic` / `SetStatic`，按「类型名 + 成员名」定位，同样只有 `public` 静态成员可访问：
 
 ```csharp
 int version = script.GetStatic<int>("Config", "Version");
@@ -152,24 +154,25 @@ script.SetStatic<int>("Config.Version", 3);        // 点分隔全名写法
 
 缓存与实例成员同构：先在 `CompiledScript` 上查「类型名 + 成员名 + 方向」唯一层，再查含泛型形状的形状层，未命中才查按声明类型分桶的类型级缓存，最后才反射查找并构建 `Func<T>` / `Action<T>` 委托。静态成员没有实例参数，不需要值类型闭包回退，读写委托可跨对象共享；缓存随 `CompiledScript.Dispose` 清空。
 
-实例方法同样可绑定为泛型委托代理，委托会绑定到该 `ScriptObject` 持有的实例，重复创建会命中缓存：
+实例方法同样可绑定为泛型委托代理，委托会绑定到该 `ScriptObject` 持有的实例，重复创建会命中缓存。代理家族必须与方法返回类型匹配——`CreateActionMethod` 只能绑定 `void` 方法，样本里的 `Counter.Add` 返回 `int`，因此用 `CreateFuncMethod`：
 
 ```csharp
-var add = counter.CreateActionMethod<int>("Add");
-add.Invoke(5);
-counter.InvokeAction(5);   // 等价的便捷写法
+var add = counter.CreateFuncMethod<int, int>("Add");   // 参数 int，返回 int
+int added = add.Invoke(5);
 ```
 
 代理缓存分对象级与类型级，各自两层。对象级按「方法名 + 家族」与「方法名 + 家族 + 全部泛型参数类型」缓存绑定到本对象的代理；类型级缓存的是不绑定实例的开放委托包装，同样先按「方法名 + 家族」命中，未命中再按泛型形状查找并构建。因此方法名不重载时，连同一类型的**新对象**首次调用也不会再做反射查找，只付一次字典查表。第二层形状键只在方法名存在重载时才会用到。
 
-`ScriptObject` 还提供与全部泛型 Create 方法一一对应的便捷调用，覆盖 0~5 个参数：
+`ScriptObject` 还提供与 `Create*` 家族一一对应的便捷调用，覆盖 0~5 个参数。泛型参数顺序统一为「参数类型…，返回类型」，最后一个泛型参数是返回类型：
 
 ```csharp
-counter.InvokeAction("Add", 5);                    // void 方法
-int sum = counter.InvokeFunc<int, int>("Combine", 2, 3);   // 有返回值
-await counter.InvokeAsyncAction("TouchAsync", 1);          // Task 方法
-int value = await counter.InvokeAsyncFunc<int>("ReadAsync"); // Task<TResult> 方法
+int added = counter.InvokeFunc<int, int>("Add", 5);          // int Add(int)
+counter.InvokeAction("Reset");                               // void Reset()
+await counter.InvokeAsyncAction("TouchAsync", 1);            // Task TouchAsync(int)
+int value = await counter.InvokeAsyncFunc<int>("ReadAsync"); // Task<int> ReadAsync()
 ```
+
+后三行的方法名是签名示例（样本 `Counter` 只定义了 `Add` / `Next`），脚本中需存在对应签名的 `void` / `Task` / `Task<T>` 方法。
 
 也可以把已有实例传给底层重载：
 
@@ -279,8 +282,8 @@ CLI 按点分隔全名调用静态方法，类名必须显式写出。
 > vars
 $main : Script(CSharpScript.User.…)
 $counter : Object(Counter)
-$run : Method(InstanceSample.Run)
 $result : Int32
+$run : Method(InstanceSample.Run)
 > exit
 ```
 
@@ -291,14 +294,14 @@ $result : Int32
 | `func <变量名> <脚本变量> <类名.方法名> [参数个数]` | 创建静态方法句柄，变量名必须显式写出 |
 | `mov <目标> <来源>` | 赋值，目标与来源可为 `变量名` 或 `变量名.成员`，来源另可为数字、`true`/`false` 或双引号字符串 |
 | `print <变量名[.成员]> [...]` | 输出变量或成员的值，可一次给多个 |
-| `vars` / `rm <变量名>` | 列出 / 移除临时变量 |
-| `help` / `exit` | 显示帮助 / 退出 |
+| `vars` / `rm <变量名>` | 列出 / 移除临时变量（`del` 与 `rm` 同义） |
+| `help` / `exit` | 显示帮助 / 退出（`?` 与 `help`、`quit` 与 `exit` 同义） |
 
-`obj` 与 `func` 的第一个参数就是新变量名，没有默认名字；变量名可带 `$` 前缀（默认名一律带），不带也能用，但必须是合法标识符且不能与命令同名。**点号是成员访问符，变量名里不允许出现点号**，`load a.b.scs` 这类名字会被拒绝。
+`obj` 与 `func` 的第一个参数就是新变量名，没有默认名字；变量名可带 `$` 前缀（默认名一律带），不带也能用，但必须是合法标识符且不能与命令同名。**点号是成员访问符，显式给出的变量名里不能出现点号**（`load a.b.scs x.y` 会被拒绝）；`load` 的默认名会把文件名里的非法字符替换成下划线，所以 `load a.b.scs` 得到的是 `$a_b`。
 
 调用行按 `CompiledScript` → `ScriptMethod` → `ScriptObject` 的顺序分派：脚本可用 `$main.Invoke BasicSample.Add 2 3` 或省略 `Invoke` 写 `$main.BasicSample.Add 2 3`；方法句柄用 `$run.Invoke`；对象用 `$counter.Add 5` 或 `$counter.Invoke Add 5`。
 
-实参规则很严格：**只有数字、`true`/`false` 和双引号字符串是字面量，其余一律当临时变量名解析**，所以 `$main.Invoke BasicSample.Add 1 2` 传的是两个整数，而 `k.Invoke Kit.Echo "hi"` 传字符串，写成 `k.Invoke Kit.Echo hi` 会报"未找到临时变量: hi"。类型名、方法名、脚本路径、变量名这些名称位置不受此限制，不需要引号。
+实参规则很严格：**只有数字、`true`/`false` 和双引号字符串是字面量，其余一律当临时变量名解析**，所以 `$main.Invoke BasicSample.Add 1 2` 传的是两个整数，而 `k.Invoke Kit.Echo "hi"` 传字符串，写成 `k.Invoke Kit.Echo hi` 会报 `未找到临时变量: hi，字符串参数请用双引号包裹`。类型名、方法名、脚本路径、变量名这些名称位置不受此限制，不需要引号。
 
 ```text
 > k.Invoke Kit.Sum 1 2
@@ -344,13 +347,13 @@ $counter = Object(Counter)
 
 | 类型 | 说明 |
 | --- | --- |
-| `ScriptEngine` | 加载脚本与管理程序集生命周期，实现 `IDisposable`；`GetHostVariable` / `SetHostVariable` 读写主程序变量 |
-| `ScriptEngineOptions` | 配置搜索路径、附加程序集、`MetadataReference` 与初始 `HostVariables` |
-| `CompiledScript` | 脚本句柄，提供显式静态方法 `Invoke` / `InvokeAsync`、`CreateMethod`、`CreateObject`，以及实例成员 `GetMember` / `SetMember` 与静态成员 `GetStatic` / `SetStatic` 读写 |
+| `ScriptEngine` | 加载脚本（`LoadFile` / `LoadFileAsync` / `LoadSource` / `LoadSourceAsync`）与管理程序集生命周期，实现 `IDisposable`；`GetHostVariable` / `SetHostVariable` 读写主程序变量 |
+| `ScriptEngineOptions` | 配置 `SearchPaths`、`ExtraAssemblies`、`ExtraReferences` 与初始 `HostVariables` |
+| `CompiledScript` | 脚本句柄，提供显式静态方法 `Invoke` / `InvokeAsync`、`CreateMethod`、`CreateObject`，以及实例成员 `GetMember` / `SetMember` 读写；`CreateActionMethod` 等泛型代理与静态成员 `GetStatic` / `SetStatic` 由 `ScriptFuncHelper` / `ScriptMemberHelper` 以扩展成员提供 |
 | `ScriptMethod` | 静态方法代理，由 `CreateMethod` 创建，`Invoke(参数)` 调用（反射路径） |
 | `ScriptActionMethod<T…>` / `ScriptFuncMethod<T…,TResult>` | 泛型委托代理，由 `CreateActionMethod` / `CreateFuncMethod` 创建，强类型 `Invoke(参数)` |
 | `ScriptAsyncActionMethod<T…>` / `ScriptAsyncFuncMethod<T…,TResult>` | 异步泛型委托代理，由 `CreateAsyncActionMethod` / `CreateAsyncFuncMethod` 创建，`InvokeAsync(参数)` |
-| `ScriptObject` | 实例对象代理，由 `CreateObject` 创建，提供 `Invoke` / `Get` / `Set` / `CreateActionMethod<T>` |
+| `ScriptObject` | 实例对象代理，由 `CreateObject` 创建，提供 `Invoke` / `Get` / `Set`、`CreateActionMethod<T…>` 及其便捷调用 `InvokeAction` / `InvokeFunc` / `InvokeAsyncAction` / `InvokeAsyncFunc` |
 | `HostVars`（脚本内自动注入） | 脚本按名称读写主程序变量：`Get<T>` / `Set` |
 | `ScriptCompilationException` | 编译失败，携带 Roslyn 诊断列表 |
 | `ScriptImportException` | 导入路径不存在或循环导入 |
@@ -358,14 +361,46 @@ $counter = Object(Counter)
 
 方法查找只发生在明确指定的类或实例上，不会跨类搜索；同名方法通过类名区分，同类重载可通过参数类型区分。脚本内部抛出的异常会原样传递给宿主，不会被反射包装。
 
+### 错误处理
+
+编译、导入与调用三个阶段各有对应异常，都位于 `CSharpScript.Exceptions` 命名空间。编译失败的异常携带原始 Roslyn 诊断，可直接打印：
+
+```csharp
+using CSharpScript.Exceptions;
+
+try
+{
+    using var script = engine.LoadFile("bad.scs");
+    script.Invoke("S.Run");
+}
+catch (ScriptCompilationException ex)
+{
+    foreach (var diagnostic in ex.Diagnostics)
+    {
+        Console.WriteLine($"{diagnostic.Id}: {diagnostic.GetMessage()}");
+    }
+}
+catch (ScriptImportException ex)
+{
+    Console.WriteLine($"导入失败: {ex.Message}");   // 路径不存在或循环导入
+}
+catch (ScriptInvocationException ex)
+{
+    Console.WriteLine($"调用失败: {ex.Message}");   // 类/方法/成员不存在、重载歧义、私有成员访问
+}
+```
+
+脚本体内未捕获的异常以原始类型抛出，不会被包成 `TargetInvocationException`。
+
 ## 构建与测试
 
 ```bash
 dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
+dotnet run -c Release --project tests/CSharpScript.Benchmarks   # 调用开销基准
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，160 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，160 个测试全部通过；基准测试数据见 [docs/基准测试报告.md](docs/基准测试报告.md)。
 
 ## 限制
 

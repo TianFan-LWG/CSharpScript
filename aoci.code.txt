@@ -5,7 +5,7 @@
 .gitignore[FG4T]: F:忽略构建产物与本地 IDE 文件 | R:- | A:忽略 bin、obj、artifacts、BenchmarkDotNet.Artifacts、TestResults、.vs、.idea 以及 user/suo/log 与 .DS_Store | S:-
 AGENTS.md[FS6S]: F:向 Agent 说明 AOCI 仓库认知层的使用约定 | R:- | A:说明索引读写工具、上下文压缩恢复要求、维护调用时机与任务收尾规则；正文由 aoci init 生成并置于 aoci 标记区块内 | S:-
 CSharpScript.slnx[FV5T]: F:定义解决方案中的项目分组 | R:code:src/CSharpScript/CSharpScript.csproj,code:src/CSharpScript.Cli/CSharpScript.Cli.csproj | A:用 /src/ 与 /tests/ 两个文件夹组织核心库、CLI、单元测试与基准测试项目 | S:-
-README.md[SG7M]: F:项目对外说明与宿主使用入口 | R:code:docs/设计文档.md | A:列出特性、C# 原生访问修饰符语义、目录结构、import 与调用示例、ScriptObject 成员读写缓存、静态成员 GetStatic/SetStatic 与 CompiledScript 级两层缓存、泛型代理与 InvokeAction/InvokeFunc 便捷入口、主要 API、命令行一次性调用与交互模式（load/obj/func/mov/print/vars/rm、obj 与 func 的首参即变量名、load 默认名取 $<文件名>、变量名禁含点号、mov 与 print 支持 变量.成员、$result/$error、调用分派顺序、实参字面量规则）、限制与构建测试命令 | S:交互示例的输出值依赖 samples 实现（BasicSample.Add 是 2a+b 而非 a+b），改示例脚本会连带使文档与 CLI 测试期望失效
+README.md[SG7L]: F:项目对外说明与宿主使用入口 | R:code:docs/设计文档.md,code:docs/基准测试报告.md | A:特性、访问修饰符语义与目录结构；import 与静态/实例调用示例；ScriptObject 成员读写缓存、静态成员 GetStatic/SetStatic、泛型代理与 InvokeAction/InvokeFunc 便捷入口；主要 API 表与编译/导入/调用三类异常的错误处理示例；一次性 CLI 调用与交互模式（load/obj/func/mov/print/vars/rm 及别名、首参即变量名、默认名把非法字符清洗为下划线、变量.成员、$result/$error、分派顺序、实参字面量规则）；限制与构建、测试、基准命令 | S:交互示例的输出值依赖 samples 实现（BasicSample.Add 是 2a+b），改示例脚本会连带使文档与 CLI 测试期望失效；文末测试数与构建结论需随测试变化同步
 global.json[FV6T]: F:固定项目使用的 .NET SDK 版本 | R:- | A:指定 SDK 10.0.201，rollForward 为 latestPatch | S:构建与测试依赖该 SDK 版本，环境缺少时会阻止工具链还原
 需求文档.md[SB5T]: F:项目需求基线，列出脚本语言的设计目标 | R:code:docs/设计文档.md | A:描述现有脚本语言与 C# 交互的类型转换、内存管理和虚拟机痛点；列出基于 net10、复用 C# 语法与类型系统、import 关键字与宿主 API 等目标 | S:-
 
@@ -37,7 +37,7 @@ InteractiveSession.cs[AU7L]: F:CLI 交互模式的命令循环与临时变量表
 MemberPathAccessor.cs[IU5T]: F:沿点号逐级读写宿主 .NET 对象的公开字段与属性 | R:code:src/CSharpScript.Cli/InteractiveSession.cs | A:Read 逐段取字段或属性，支持多级路径；Write 先走完中间段再写最后一段，只认 Public|Instance|FlattenHierarchy 的字段与属性，错误区分成员不存在、无 setter、路径中途遇 null | S:中间段取到值类型时拒绝写入，因为拿到的是副本，改不回变量；脚本对象与脚本句柄不走这里，各自有缓存入口
 
 ===/<repository>/src/CSharpScript/===
-CSharpScript.csproj[FV5T]: F:核心脚本库项目配置 | R:- | A:net10.0，启用隐式 using 与可空引用，引用 Microsoft.CodeAnalysis.CSharp 5.0.0 | S:-
+CSharpScript.csproj[FV5T]: F:核心脚本库项目配置 | R:- | A:net10.0，启用隐式 using 与可空引用，引用 Microsoft.CodeAnalysis.CSharp 5.12.0 | S:-
 CompiledScript.cs[AG9M]: F:已加载脚本的宿主调用句柄 | R:code:src/CSharpScript/Compilation/LoadedScriptAssembly.cs,code:src/CSharpScript/ScriptMethod.cs,code:src/CSharpScript/ScriptObject.cs,code:src/CSharpScript/ScriptFuncHelper.cs,code:src/CSharpScript/ScriptMemberHelper.cs,code:src/CSharpScript/CacheKeys.cs | A:支持类名加方法名或点分隔全名的静态 Invoke 与 InvokeAsync、CreateMethod、CreateObject、实例成员 GetMember/SetMember，并自持静态成员缓存 StaticMembers/StaticUniqueMembers 供 ScriptMemberHelper 使用；FindMethod 返回 (重载数量, MethodInfo)，重载数量取同名方法总数（未按参数过滤），方法缓存按完整键存该二元组；重载数量为 1 时上层写唯一方法名缓存；FindMethod 首次遍历一次性取参数列表，过滤与报错复用同一份；FindMember 提供实例与静态两套 BindingFlags 入口 | S:所有入口先校验未释放；Dispose 清空 StaticProxies、StaticUniqueProxies、StaticMembers、StaticUniqueMembers、方法缓存与唯一方法注册表，避免代理钉住 collectible 程序集；重载数量按同名方法总数统计；只读字段与无 setter 属性写入直接报错
 HostVariableStore.cs[DG8T]: F:按引擎隔离存储宿主变量 | R:code:src/CSharpScript/Compilation/ScriptCompiler.cs,code:src/CSharpScript/ScriptEngine.cs | A:Initialize 写入初始值，Get 与 Set 按 id 和名称读写，Remove 在引擎释放时清理；使用并发字典和区分大小写的键 | S:存储按 id 隔离；store 被移除后再访问抛 InvalidOperationException 而不是 KeyNotFoundException
 ScriptActionMethod.cs[AG8S]: F:无返回值的强类型脚本方法委托代理，覆盖零到五个参数 | R:code:Extensions.cs | A:提供 ScriptActionMethod 与一至五个泛型参数版本；构造时直接以 typeof(Action<T...>) 传入 CreateDelegate 绑定；Invoke 前校验脚本未释放 | S:委托在构造阶段绑定，调用不经过反射与参数装箱
