@@ -43,30 +43,42 @@ public static class CliArgumentsParser
     /// <summary>
     /// 把命令行字面量转成最贴近的类型：整数、长整数、浮点、布尔，其余按字符串。
     /// </summary>
-    public static object ConvertArgument(string value)
+    public static object ConvertArgument(string value) =>
+        TryConvertLiteral(value, out var result) ? result : value;
+
+    /// <summary>
+    /// 只识别数字与布尔字面量，其余返回 false 并把原值放回 <paramref name="result"/>。
+    /// 交互模式用它区分"字面量"与"临时变量名"。
+    /// </summary>
+    public static bool TryConvertLiteral(string value, out object result)
     {
         ArgumentNullException.ThrowIfNull(value);
 
         if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var integer))
         {
-            return integer;
+            result = integer;
+            return true;
         }
 
         if (long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var longValue))
         {
-            return longValue;
+            result = longValue;
+            return true;
         }
 
         if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
         {
-            return number;
+            result = number;
+            return true;
         }
 
         if (bool.TryParse(value, out var boolean))
         {
-            return boolean;
+            result = boolean;
+            return true;
         }
 
-        return value;
+        result = value;
+        return false;
     }
 }

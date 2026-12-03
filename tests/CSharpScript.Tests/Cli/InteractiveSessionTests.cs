@@ -194,10 +194,141 @@ public class InteractiveSessionTests
     }
 
     [Fact]
-    public void Tokenizer_HandlesQuotesAndWhitespace()
+    public void Tokenizer_RecordsQuotesAndGroupsWhitespace()
     {
         var tokens = CommandLineTokenizer.Tokenize("""load "a b.scs" main""");
 
-        Assert.Equal(["load", "a b.scs", "main"], tokens);
+        Assert.Equal(["load", "a b.scs", "main"], tokens.Select(token => token.Text));
+        Assert.Equal(CommandTokenQuote.None, tokens[0].Quote);
+        Assert.Equal(CommandTokenQuote.Double, tokens[1].Quote);
+        Assert.True(tokens[1].IsStringLiteral);
+    }
+
+    [Fact]
+    public void Tokenizer_SingleQuoteOnlyGroups()
+    {
+        var tokens = CommandLineTokenizer.Tokenize("echo 'a b'");
+
+        Assert.Equal("a b", tokens[1].Text);
+        Assert.False(tokens[1].IsStringLiteral);
+    }
+
+    private static string WriteKit(TempDirectory temp) => temp.Write(
+        "kit.scs",
+        """
+        public static class Kit
+        {
+            public static int Sum(int a, int b) => a + b;
+
+            public static string Echo(string text) => text;
+
+            public static string Kind(object value) => value is null ? "null" : value.GetType().Name;
+        }
+        """);
+
+    [Fact]
+    public async Task StringArgument_RequiresDoubleQuotes()
+    {
+        using var temp = new TempDirectory();
+        var kit = WriteKit(temp);
+        var (_, output, error) = await RunAsync(
+            $"""
+             load "{kit}" k
+             k.Invoke Kit.Echo "hello world"
+             k.Invoke Kit.Echo hello
+             exit
+             """);
+
+        Assert.Contains("=> \"hello world\"", output);
+        Assert.Contains("未找到临时变量: hello", error);
+    }
+
+    [Fact]
+    public async Task LiteralArguments_AreNumbersAndBooleansOnly()
+    {
+        using var temp = new TempDirectory();
+        var kit = WriteKit(temp);
+        var (_, output, _) = await RunAsync(
+            $"""
+             load "{kit}" k
+             k.Invoke Kit.Kind 123
+             k.Invoke Kit.Kind "123"
+             k.Invoke Kit.Kind true
+             k.Invoke Kit.Kind 1.5
+             exit
+             """);
+
+        Assert.Contains("=> \"Int32\"", output);
+        Assert.Contains("=> \"String\"", output);
+        Assert.Contains("=> \"Boolean\"", output);
+        Assert.Contains("=> \"Double\"", output);
+    }
+
+    [Fact]
+    public async Task MoveCommand_AssignsVariableAndPassesItAsArgument()
+    {
+        using var temp = new TempDirectory();
+        var kit = WriteKit(temp);
+        var (_, output, error) = await RunAsync(
+            $"""
+             load "{kit}" k
+             k.Invoke Kit.Sum 1 2
+             mov total $result
+             k.Invoke Kit.Kind total
+             mov copy total
+             k.Invoke Kit.Sum copy 10
+             vars
+             exit
+             """);
+
+        Assert.Contains("已赋值 total = Int32", output);
+        Assert.Contains("=> \"Int32\"", output);
+        Assert.Contains("=> 13", output);
+        Assert.Contains("total : Int32", output);
+        Assert.Contains("copy : Int32", output);
+        Assert.Empty(error);
+    }
+
+    [Fact]
+    public async Task MoveCommand_StoresQuotedString()
+    {
+        using var temp = new TempDirectory();
+        var kit = WriteKit(temp);
+        var (_, output, _) = await RunAsync(
+            $"""
+             load "{kit}" k
+             mov greeting "hi there"
+             k.Invoke Kit.Echo greeting
+             exit
+             """);
+
+        Assert.Contains("已赋值 greeting = String", output);
+        Assert.Contains("=> \"hi there\"", output);
+    }
+
+    [Fact]
+    public async Task MoveCommand_AliasesScriptObject()
+    {
+        var (_, output, _) = await RunAsync(
+            $"""
+             load "{InstanceScript}" inst
+             obj inst Counter 10
+             mov c counter
+             c.Add 5
+             counter.Add $result
+             exit
+             """);
+
+        Assert.Contains("已赋值 c = Object(Counter)", output);
+        Assert.Contains("=> 15", output);
+        Assert.Contains("=> 30", output);
+    }
+
+    [Fact]
+    public async Task MoveCommand_RejectsInvalidTargetName()
+    {
+        var (_, _, error) = await RunAsync("mov 1bad 1\nexit\n");
+
+        Assert.Contains("变量名无效", error);
     }
 }

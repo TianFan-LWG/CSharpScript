@@ -289,11 +289,25 @@ $result : Int32
 | `load <脚本路径> [变量名]` | 加载脚本，默认变量名取文件名 |
 | `obj <脚本变量> <类型名> [参数...]` | 创建脚本类型实例，默认变量名取类型名 |
 | `func <脚本变量> <类名.方法名> [参数个数]` | 创建静态方法句柄，默认变量名取方法名 |
-| `--as <变量名>` | 追加在 `obj` / `func` 后，显式指定变量名 |
+| `mov <目标变量> <来源>` | 赋值，来源可为变量名、数字、`true`/`false` 或双引号字符串 |
+| `--as <变量名>` | 追加在 `load` / `obj` / `func` 后，显式指定变量名 |
 | `vars` / `rm <变量名>` | 列出 / 移除临时变量 |
 | `help` / `exit` | 显示帮助 / 退出 |
 
-调用行按 `CompiledScript` → `ScriptMethod` → `ScriptObject` 的顺序分派：脚本可用 `main.Invoke BasicSample.Add 2 3` 或省略 `Invoke` 写 `main.BasicSample.Add 2 3`；方法句柄用 `run.Invoke`；对象用 `counter.Add 5` 或 `counter.Invoke Add 5`。参数按字面量解析，写 `$变量名` 时传入该变量保存的对象。
+调用行按 `CompiledScript` → `ScriptMethod` → `ScriptObject` 的顺序分派：脚本可用 `main.Invoke BasicSample.Add 2 3` 或省略 `Invoke` 写 `main.BasicSample.Add 2 3`；方法句柄用 `run.Invoke`；对象用 `counter.Add 5` 或 `counter.Invoke Add 5`。
+
+实参规则很严格：**只有数字、`true`/`false` 和双引号字符串是字面量，其余一律当临时变量名解析**，所以 `main.Invoke BasicSample.Add 1 2` 传的是两个整数，而 `k.Invoke Kit.Echo "hi"` 传字符串，写成 `k.Invoke Kit.Echo hi` 会报"未找到临时变量: hi"。类型名、方法名、脚本路径、变量名这些名称位置不受此限制，不需要引号。
+
+```text
+> k.Invoke Kit.Sum 1 2
+=> 3
+> mov total $result
+已赋值 total = Int32
+> k.Invoke Kit.Sum total 10
+=> 13
+```
+
+`mov` 是浅赋值：赋值脚本或对象变量时两个名字指向同一实例，`mov c counter` 之后 `c.Add 5` 与 `counter.Add 5` 改的是同一个对象。
 
 每次调用成功后返回值写入内置变量 `$result`，失败时异常写入 `$error`，两者互斥：成功会清掉 `$error`，失败会清掉 `$result`。所以可以直接 `counter.Add $result` 把上一次结果当参数传下去。
 
@@ -322,7 +336,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，135 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，142 个测试全部通过。
 
 ## 限制
 

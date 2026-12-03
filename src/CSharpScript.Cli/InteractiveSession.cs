@@ -17,7 +17,7 @@ public sealed class InteractiveSession : IDisposable
 
     private static readonly HashSet<string> ReservedNames = new(StringComparer.Ordinal)
     {
-        "load", "obj", "func", "vars", "rm", "del", "help", "exit", "quit"
+        "load", "obj", "func", "mov", "vars", "rm", "del", "help", "exit", "quit"
     };
 
     private readonly ScriptEngine _engine = new();
@@ -96,28 +96,30 @@ public sealed class InteractiveSession : IDisposable
             return true;
         }
 
-        return tokens[0] switch
+        return tokens[0].Text switch
         {
             "exit" or "quit" => false,
             "help" or "?" => PrintHelp(),
             "load" => Load(tokens),
             "obj" => CreateObject(tokens),
             "func" => CreateMethod(tokens),
+            "mov" => Move(tokens),
             "vars" => ListVariables(),
             "rm" or "del" => Remove(tokens),
             _ => await InvokeMemberAsync(tokens)
         };
     }
 
-    private bool Load(IReadOnlyList<string> tokens)
+    private bool Load(IReadOnlyList<CommandToken> tokens)
     {
         if (tokens.Count is < 2 or > 3)
         {
             throw new CliUsageException("用法: load <脚本路径> [变量名]");
         }
 
-        var name = LoadScript(tokens[1], tokens.Count == 3 ? tokens[2] : null);
-        _output.WriteLine($"已加载 {tokens[1]} → {name}");
+        var path = tokens[1].Text;
+        var name = LoadScript(path, tokens.Count == 3 ? tokens[2].Text : null);
+        _output.WriteLine($"已加载 {path} → {name}");
         return true;
     }
 
@@ -127,7 +129,7 @@ public sealed class InteractiveSession : IDisposable
         return Assign(explicitName, DefaultScriptName(path), script);
     }
 
-    private bool CreateObject(IReadOnlyList<string> tokens)
+    private bool CreateObject(IReadOnlyList<CommandToken> tokens)
     {
         var (positional, explicitName) = SplitNameOption(tokens.Skip(1).ToList());
         if (positional.Count < 2)
@@ -135,8 +137,8 @@ public sealed class InteractiveSession : IDisposable
             throw new CliUsageException("用法: obj <脚本变量> <类型名> [参数...] [--as 变量名]");
         }
 
-        var script = GetScript(positional[0]);
-        var typeName = positional[1];
+        var script = GetScript(positional[0].Text);
+        var typeName = positional[1].Text;
         var arguments = ResolveArguments(positional.Skip(2));
         var instance = script.CreateObject(typeName, arguments);
         var name = Assign(explicitName, DefaultVariableName(typeName), instance);
@@ -145,7 +147,7 @@ public sealed class InteractiveSession : IDisposable
         return true;
     }
 
-    private bool CreateMethod(IReadOnlyList<string> tokens)
+    private bool CreateMethod(IReadOnlyList<CommandToken> tokens)
     {
         var (positional, explicitName) = SplitNameOption(tokens.Skip(1).ToList());
         if (positional.Count is < 2 or > 3)
@@ -153,13 +155,28 @@ public sealed class InteractiveSession : IDisposable
             throw new CliUsageException("用法: func <脚本变量> <类型名.方法名> [参数个数] [--as 变量名]");
         }
 
-        var script = GetScript(positional[0]);
-        var qualifiedName = positional[1];
-        var parameterCount = positional.Count == 3 ? ParseParameterCount(positional[2]) : (int?)null;
+        var script = GetScript(positional[0].Text);
+        var qualifiedName = positional[1].Text;
+        var parameterCount = positional.Count == 3 ? ParseParameterCount(positional[2].Text) : (int?)null;
         var method = script.CreateMethod(qualifiedName, parameterCount);
         var name = Assign(explicitName, DefaultVariableName(qualifiedName), method);
 
         _output.WriteLine($"已创建方法 {qualifiedName} → {name}");
+        return true;
+    }
+
+    private bool Move(IReadOnlyList<CommandToken> tokens)
+    {
+        if (tokens.Count != 3)
+        {
+            throw new CliUsageException("用法: mov <目标变量> <来源>，来源可为变量名、数字、true/false 或双引号字符串");
+        }
+
+        var name = NormalizeAssignmentTarget(tokens[1].Text);
+        var value = ResolveArgument(tokens[2]);
+        Store(name, value);
+
+        _output.WriteLine($"已赋值 {name} = {Describe(value)}");
         return true;
     }
 
@@ -179,24 +196,26 @@ public sealed class InteractiveSession : IDisposable
         return true;
     }
 
-    private bool Remove(IReadOnlyList<string> tokens)
+    private bool Remove(IReadOnlyList<CommandToken> tokens)
     {
         if (tokens.Count != 2)
         {
             throw new CliUsageException("用法: rm <变量名>");
         }
 
-        if (!_variables.Remove(tokens[1], out var value))
+        var name = tokens[1].Text;
+        if (!_variables.Remove(name, out var value))
         {
-            throw new CliUsageException($"未找到临时变量: {tokens[1]}");
+            throw new CliUsageException($"未找到临时变量: {name}");
         }
 
-        if (value is IDisposable disposable)
+        if (value is IDisposable disposable &&
+            !_variables.Values.Any(other => ReferenceEquals(other, value)))
         {
             disposable.Dispose();
         }
 
-        _output.WriteLine($"已移除 {tokens[1]}");
+        _output.WriteLine($"已移除 {name}");
         return true;
     }
 
@@ -208,7 +227,8 @@ public sealed class InteractiveSession : IDisposable
               load <脚本路径> [变量名]                加载脚本，默认变量名取文件名
               obj <脚本变量> <类型名> [参数...]        创建脚本类型实例，默认变量名取类型名
               func <脚本变量> <类型名.方法名> [参数个数] 创建静态方法句柄，默认变量名取方法名
-                  --as <变量名>                       上述命令可追加，显式指定变量名
+              mov <目标变量> <来源>                   把来源赋给变量，来源可为变量名、数字、true/false 或双引号字符串
+                  --as <变量名>                       上述 load/obj/func 可追加，显式指定变量名
               vars                                    列出临时变量
               rm <变量名>                             移除临时变量
               help | ?                                显示本帮助
@@ -223,22 +243,25 @@ public sealed class InteractiveSession : IDisposable
 
             内置变量：$result 保存最近一次调用的返回值，$error 保存最近一次失败的异常，
                      两者互斥，成功调用会清掉 $error，失败调用会清掉 $result。
-            参数按字面量解析：整数、浮点、true/false，其余按字符串；含空格用引号包裹。
-            参数写 $变量名 时传入该变量保存的对象。
+
+            参数规则：类型名、方法名、脚本路径、变量名直接写，无需引号；
+                     实参中数字与 true/false 按字面量，双引号包裹按字符串，
+                     其余一律当临时变量名解析（$变量名 写法同样可用）。
             """);
         return true;
     }
 
-    private async Task<bool> InvokeMemberAsync(IReadOnlyList<string> tokens)
+    private async Task<bool> InvokeMemberAsync(IReadOnlyList<CommandToken> tokens)
     {
-        var separator = tokens[0].IndexOf('.');
-        if (separator <= 0 || separator == tokens[0].Length - 1)
+        var call = tokens[0].Text;
+        var separator = call.IndexOf('.');
+        if (separator <= 0 || separator == call.Length - 1)
         {
-            throw new CliUsageException($"无法识别的命令或调用: {tokens[0]}，输入 help 查看可用命令");
+            throw new CliUsageException($"无法识别的命令或调用: {call}，输入 help 查看可用命令");
         }
 
-        var variableName = tokens[0][..separator];
-        var member = tokens[0][(separator + 1)..];
+        var variableName = call[..separator];
+        var member = call[(separator + 1)..];
 
         if (!_variables.TryGetValue(variableName, out var target))
         {
@@ -250,12 +273,10 @@ public sealed class InteractiveSession : IDisposable
             throw new CliUsageException($"临时变量 {variableName} 的值为 null，无法调用成员");
         }
 
-        var arguments = ResolveArguments(tokens.Skip(1));
-
         object? result;
         try
         {
-            result = await AwaitAsync(InvokeTarget(target, variableName, member, arguments));
+            result = await AwaitAsync(InvokeTarget(target, variableName, member, tokens));
         }
         catch (Exception exception)
         {
@@ -274,18 +295,18 @@ public sealed class InteractiveSession : IDisposable
     /// 调用分发顺序固定为 CompiledScript → ScriptMethod → ScriptObject。
     /// <c>Invoke</c> 是统一动作名，其后的第一个参数是脚本方法名 / 对象方法名。
     /// </summary>
-    private static object? InvokeTarget(object target, string variableName, string member, object?[] arguments)
+    private object? InvokeTarget(object target, string variableName, string member, IReadOnlyList<CommandToken> tokens)
     {
         var isInvoke = string.Equals(member, "Invoke", StringComparison.Ordinal);
         switch (target)
         {
             case CompiledScript script when isInvoke:
-                if (arguments.Length == 0 || arguments[0] is not string scriptMethodName)
+                if (tokens.Count < 2)
                 {
                     throw new CliUsageException("用法: <脚本变量>.Invoke <类型名.方法名> [参数...]");
                 }
 
-                return script.Invoke(scriptMethodName, arguments[1..]);
+                return script.Invoke(tokens[1].Text, ResolveArguments(tokens.Skip(2)));
 
             case CompiledScript script:
                 if (!member.Contains('.'))
@@ -293,24 +314,24 @@ public sealed class InteractiveSession : IDisposable
                     throw new CliUsageException($"脚本调用需要完整方法名: {variableName}.Invoke <类型名.方法名> [参数...]");
                 }
 
-                return script.Invoke(member, arguments);
+                return script.Invoke(member, ResolveArguments(tokens.Skip(1)));
 
             case ScriptMethod method when isInvoke:
-                return method.Invoke(arguments);
+                return method.Invoke(ResolveArguments(tokens.Skip(1)));
 
             case ScriptMethod:
                 throw new CliUsageException($"方法变量只支持 .Invoke 调用: {variableName}.Invoke [参数...]");
 
             case ScriptObject instance when isInvoke:
-                if (arguments.Length == 0 || arguments[0] is not string instanceMethodName)
+                if (tokens.Count < 2)
                 {
                     throw new CliUsageException("用法: <对象变量>.Invoke <方法名> [参数...]");
                 }
 
-                return instance.Invoke(instanceMethodName, arguments[1..]);
+                return instance.Invoke(tokens[1].Text, ResolveArguments(tokens.Skip(2)));
 
             case ScriptObject instance:
-                return instance.Invoke(member, arguments);
+                return instance.Invoke(member, ResolveArguments(tokens.Skip(1)));
 
             default:
                 throw new CliUsageException($"临时变量 {variableName} 不支持成员调用");
@@ -417,9 +438,9 @@ public sealed class InteractiveSession : IDisposable
         }
     }
 
-    private static (IReadOnlyList<string> Positional, string? Name) SplitNameOption(List<string> tokens)
+    private static (IReadOnlyList<CommandToken> Positional, string? Name) SplitNameOption(List<CommandToken> tokens)
     {
-        var index = tokens.IndexOf("--as");
+        var index = tokens.FindIndex(token => string.Equals(token.Text, "--as", StringComparison.Ordinal));
         if (index < 0)
         {
             return (tokens, null);
@@ -430,7 +451,7 @@ public sealed class InteractiveSession : IDisposable
             throw new CliUsageException("--as 后缺少变量名");
         }
 
-        var name = tokens[index + 1];
+        var name = tokens[index + 1].Text;
         tokens.RemoveRange(index, 2);
         return (tokens, name);
     }
@@ -440,19 +461,44 @@ public sealed class InteractiveSession : IDisposable
             ? count
             : throw new CliUsageException($"参数个数无效: {value}");
 
-    /// <summary>
-    /// 参数按字面量解析；写成 <c>$变量名</c> 且变量存在时传入变量保存的对象。
-    /// </summary>
-    private object?[] ResolveArguments(IEnumerable<string> tokens) => tokens.Select(ResolveArgument).ToArray();
+    private object?[] ResolveArguments(IEnumerable<CommandToken> tokens) => tokens.Select(ResolveArgument).ToArray();
 
-    private object? ResolveArgument(string token)
+    /// <summary>
+    /// 实参解析：双引号包裹一律按字符串；数字与 true/false 按字面量；
+    /// 其余（含 <c>$变量名</c> 写法）一律当临时变量名，不存在则报错。
+    /// </summary>
+    private object? ResolveArgument(CommandToken token)
     {
-        if (token.Length > 1 && token[0] == '$' && _variables.TryGetValue(token, out var value))
+        if (token.IsStringLiteral)
+        {
+            return token.Text;
+        }
+
+        if (CliArgumentsParser.TryConvertLiteral(token.Text, out var literal))
+        {
+            return literal;
+        }
+
+        if (_variables.TryGetValue(token.Text, out var value))
         {
             return value;
         }
 
-        return CliArgumentsParser.ConvertArgument(token);
+        throw new CliUsageException($"未找到临时变量: {token.Text}，字符串参数请用双引号包裹");
+    }
+
+    /// <summary>
+    /// 赋值目标：<c>$</c> 开头视为内置变量，其余必须是合法标识符且不能与命令同名。
+    /// </summary>
+    private static string NormalizeAssignmentTarget(string name)
+    {
+        if (name.Length > 1 && name[0] == '$')
+        {
+            return name;
+        }
+
+        ValidateName(name);
+        return name;
     }
 
     private static string DefaultScriptName(string path) =>
