@@ -346,7 +346,7 @@ public class GenericProxyTests
     }
 
     [Fact]
-    public void ScriptObjectFuncHelper_CachesOpenDelegateAcrossInstances()
+    public void ScriptObjectFuncHelper_SingleOverloadPopulatesBothLayers()
     {
         const string source = "public class Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
         using var engine = new ScriptEngine();
@@ -355,22 +355,43 @@ public class GenericProxyTests
         var second = script.CreateObject("Counter");
 
         var type = first.InstanceType;
+        var uniqueKey = new MemberKey("Add", MethodKind.Action);
         const string key = "Add:action:System.Int32";
         var method = type.GetMethod("Add")!;
 
+        Assert.Null(ScriptObjectFuncHelper.GetAction<int>(type, uniqueKey));
         Assert.Null(ScriptObjectFuncHelper.GetAction<int>(type, key));
 
-        var open = ScriptObjectFuncHelper.CreateAction<int>(type, key, method);
+        var open = ScriptObjectFuncHelper.CreateAction<int>(type, uniqueKey, key, 1, method);
 
         Assert.NotNull(open);
+        Assert.Same(open, ScriptObjectFuncHelper.GetAction<int>(type, uniqueKey));
         Assert.Same(open, ScriptObjectFuncHelper.GetAction<int>(type, key));
-        Assert.Same(open, ScriptObjectFuncHelper.CreateAction<int>(type, key, method));
+        Assert.Same(open, ScriptObjectFuncHelper.CreateAction<int>(type, uniqueKey, key, 1, method));
 
         open!.Invoke(first.Instance, 3);
         open.Invoke(second.Instance, 5);
 
         Assert.Equal(3, first.Get<int>("Value"));
         Assert.Equal(5, second.Get<int>("Value"));
+    }
+
+    [Fact]
+    public void ScriptObjectFuncHelper_OverloadedMethodSkipsUniqueLayer()
+    {
+        const string source = "public class Counter { private int _v; public void Add(int x) => _v += x; public int Value => _v; }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("counter-overload-open.scs", source);
+        var counter = script.CreateObject("Counter");
+        var type = counter.InstanceType;
+        var uniqueKey = new MemberKey("Add", MethodKind.Action);
+        const string key = "Add:action:System.Int32";
+
+        var open = ScriptObjectFuncHelper.CreateAction<int>(type, uniqueKey, key, 2, type.GetMethod("Add")!);
+
+        Assert.NotNull(open);
+        Assert.Null(ScriptObjectFuncHelper.GetAction<int>(type, uniqueKey));
+        Assert.Same(open, ScriptObjectFuncHelper.GetAction<int>(type, key));
     }
 
     [Fact]
@@ -381,9 +402,11 @@ public class GenericProxyTests
         using var script = engine.LoadSource("counter-struct-open.scs", source);
         var counter = script.CreateObject("Counter");
         var type = counter.InstanceType;
+        var uniqueKey = new MemberKey("Add", MethodKind.Action);
         const string key = "Add:action:System.Int32";
 
-        Assert.Null(ScriptObjectFuncHelper.CreateAction<int>(type, key, type.GetMethod("Add")!));
+        Assert.Null(ScriptObjectFuncHelper.CreateAction<int>(type, uniqueKey, key, 1, type.GetMethod("Add")!));
+        Assert.Null(ScriptObjectFuncHelper.GetAction<int>(type, uniqueKey));
         Assert.Null(ScriptObjectFuncHelper.GetAction<int>(type, key));
     }
 
@@ -399,6 +422,7 @@ public class GenericProxyTests
         first.CreateActionMethod<int>("Add").Invoke(3);
         second.CreateActionMethod<int>("Add").Invoke(5);
 
+        Assert.NotNull(ScriptObjectFuncHelper.GetAction<int>(first.InstanceType, new MemberKey("Add", MethodKind.Action)));
         Assert.NotNull(ScriptObjectFuncHelper.GetAction<int>(first.InstanceType, "Add:action:System.Int32"));
         Assert.Equal(3, first.Get<int>("Value"));
         Assert.Equal(5, second.Get<int>("Value"));

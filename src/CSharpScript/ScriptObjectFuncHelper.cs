@@ -5,173 +5,268 @@ using System.Runtime.CompilerServices;
 namespace CSharpScript;
 
 /// <summary>
-/// 实例方法开放委托的静态缓存：外层按实例类型 ConditionalWeakTable&lt;Type, ...&gt; 弱键分桶，
-/// 内层 ConcurrentDictionary&lt;string, object&gt; 以"方法名+泛型形状"为键。
-/// Get* 只查缓存，未命中返回 null（不触发任何反射，也不接收查找委托）；
-/// Create* 接收已查到的 MethodInfo，构建开放委托包装并写入缓存。
-/// 调用方先 Get 判空，未命中才 FindInstanceMethod，再 Create，避免热路径分配查找闭包。
-/// 脚本程序集为 collectible，类型回收后分桶随之释放，无需版本号失效机制。
-/// cacheKey 必须包含方法名、家族类别与全部泛型参数类型，保证同键形状唯一。
+/// 实例方法开放委托的类型级两层缓存，外层按实例类型 ConditionalWeakTable&lt;Type, ...&gt; 弱键分桶。
+/// 第一层 UniqueCache 以 (方法名, 家族) 为键，只缓存方法名在该类型中唯一（重载数量为 1）的包装，
+/// 这一层命中不需要拼接泛型形状字符串；第二层 ShapeCache 以含全部泛型形状的字符串为键，兜住重载。
+/// Get* 只查缓存并返回 null（不触发反射），Create* 接收已查到的 MethodInfo 与重载数量：
+/// 构建后写入形状层，重载数量为 1 时同时写入唯一层。
+/// 调用方顺序为 Get(uniqueKey) → Get(cacheKey) → FindInstanceMethod + Create，热路径零分配零反射。
+/// 脚本程序集为 collectible，类型回收后两个分桶随之释放，无需版本号失效机制。
 /// </summary>
 public static class ScriptObjectFuncHelper
 {
-    private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, object>> Cache = new();
+    private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<MemberKey, object>> UniqueCache = new();
+
+    private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, object>> ShapeCache = new();
+
+    // ---- Action ----
+
+    public static IScriptObjectActionMethod? GetAction(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectActionMethod>(instanceType, uniqueKey);
 
     public static IScriptObjectActionMethod? GetAction(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectActionMethod>(instanceType, cacheKey);
+        GetShape<IScriptObjectActionMethod>(instanceType, cacheKey);
 
-    public static IScriptObjectActionMethod? CreateAction(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectActionMethod>(instanceType, cacheKey, method, typeof(ScriptObjectOpenActionMethod<>), []);
+    public static IScriptObjectActionMethod? CreateAction(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectActionMethod>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenActionMethod<>), []);
+
+    public static IScriptObjectActionMethod<T1>? GetAction<T1>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectActionMethod<T1>>(instanceType, uniqueKey);
 
     public static IScriptObjectActionMethod<T1>? GetAction<T1>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectActionMethod<T1>>(instanceType, cacheKey);
+        GetShape<IScriptObjectActionMethod<T1>>(instanceType, cacheKey);
 
-    public static IScriptObjectActionMethod<T1>? CreateAction<T1>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectActionMethod<T1>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenActionMethod<,>), [typeof(T1)]);
+    public static IScriptObjectActionMethod<T1>? CreateAction<T1>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectActionMethod<T1>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenActionMethod<,>), [typeof(T1)]);
+
+    public static IScriptObjectActionMethod<T1, T2>? GetAction<T1, T2>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectActionMethod<T1, T2>>(instanceType, uniqueKey);
 
     public static IScriptObjectActionMethod<T1, T2>? GetAction<T1, T2>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectActionMethod<T1, T2>>(instanceType, cacheKey);
+        GetShape<IScriptObjectActionMethod<T1, T2>>(instanceType, cacheKey);
 
-    public static IScriptObjectActionMethod<T1, T2>? CreateAction<T1, T2>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectActionMethod<T1, T2>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenActionMethod<,,>), [typeof(T1), typeof(T2)]);
+    public static IScriptObjectActionMethod<T1, T2>? CreateAction<T1, T2>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectActionMethod<T1, T2>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenActionMethod<,,>), [typeof(T1), typeof(T2)]);
+
+    public static IScriptObjectActionMethod<T1, T2, T3>? GetAction<T1, T2, T3>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectActionMethod<T1, T2, T3>>(instanceType, uniqueKey);
 
     public static IScriptObjectActionMethod<T1, T2, T3>? GetAction<T1, T2, T3>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectActionMethod<T1, T2, T3>>(instanceType, cacheKey);
+        GetShape<IScriptObjectActionMethod<T1, T2, T3>>(instanceType, cacheKey);
 
-    public static IScriptObjectActionMethod<T1, T2, T3>? CreateAction<T1, T2, T3>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectActionMethod<T1, T2, T3>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenActionMethod<,,,>), [typeof(T1), typeof(T2), typeof(T3)]);
+    public static IScriptObjectActionMethod<T1, T2, T3>? CreateAction<T1, T2, T3>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectActionMethod<T1, T2, T3>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenActionMethod<,,,>), [typeof(T1), typeof(T2), typeof(T3)]);
+
+    public static IScriptObjectActionMethod<T1, T2, T3, T4>? GetAction<T1, T2, T3, T4>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectActionMethod<T1, T2, T3, T4>>(instanceType, uniqueKey);
 
     public static IScriptObjectActionMethod<T1, T2, T3, T4>? GetAction<T1, T2, T3, T4>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectActionMethod<T1, T2, T3, T4>>(instanceType, cacheKey);
+        GetShape<IScriptObjectActionMethod<T1, T2, T3, T4>>(instanceType, cacheKey);
 
-    public static IScriptObjectActionMethod<T1, T2, T3, T4>? CreateAction<T1, T2, T3, T4>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectActionMethod<T1, T2, T3, T4>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenActionMethod<,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+    public static IScriptObjectActionMethod<T1, T2, T3, T4>? CreateAction<T1, T2, T3, T4>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectActionMethod<T1, T2, T3, T4>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenActionMethod<,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+
+    public static IScriptObjectActionMethod<T1, T2, T3, T4, T5>? GetAction<T1, T2, T3, T4, T5>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectActionMethod<T1, T2, T3, T4, T5>>(instanceType, uniqueKey);
 
     public static IScriptObjectActionMethod<T1, T2, T3, T4, T5>? GetAction<T1, T2, T3, T4, T5>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectActionMethod<T1, T2, T3, T4, T5>>(instanceType, cacheKey);
+        GetShape<IScriptObjectActionMethod<T1, T2, T3, T4, T5>>(instanceType, cacheKey);
 
-    public static IScriptObjectActionMethod<T1, T2, T3, T4, T5>? CreateAction<T1, T2, T3, T4, T5>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectActionMethod<T1, T2, T3, T4, T5>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenActionMethod<,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+    public static IScriptObjectActionMethod<T1, T2, T3, T4, T5>? CreateAction<T1, T2, T3, T4, T5>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectActionMethod<T1, T2, T3, T4, T5>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenActionMethod<,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+
+    // ---- Func ----
+
+    public static IScriptObjectFuncMethod<TResult>? GetFunc<TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectFuncMethod<TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectFuncMethod<TResult>? GetFunc<TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectFuncMethod<TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectFuncMethod<TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectFuncMethod<TResult>? CreateFunc<TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectFuncMethod<TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenFuncMethod<,>), [typeof(TResult)]);
+    public static IScriptObjectFuncMethod<TResult>? CreateFunc<TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectFuncMethod<TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenFuncMethod<,>), [typeof(TResult)]);
+
+    public static IScriptObjectFuncMethod<T1, TResult>? GetFunc<T1, TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectFuncMethod<T1, TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectFuncMethod<T1, TResult>? GetFunc<T1, TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectFuncMethod<T1, TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectFuncMethod<T1, TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectFuncMethod<T1, TResult>? CreateFunc<T1, TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectFuncMethod<T1, TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenFuncMethod<,,>), [typeof(T1), typeof(TResult)]);
+    public static IScriptObjectFuncMethod<T1, TResult>? CreateFunc<T1, TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectFuncMethod<T1, TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenFuncMethod<,,>), [typeof(T1), typeof(TResult)]);
+
+    public static IScriptObjectFuncMethod<T1, T2, TResult>? GetFunc<T1, T2, TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectFuncMethod<T1, T2, TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectFuncMethod<T1, T2, TResult>? GetFunc<T1, T2, TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectFuncMethod<T1, T2, TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectFuncMethod<T1, T2, TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectFuncMethod<T1, T2, TResult>? CreateFunc<T1, T2, TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectFuncMethod<T1, T2, TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenFuncMethod<,,,>), [typeof(T1), typeof(T2), typeof(TResult)]);
+    public static IScriptObjectFuncMethod<T1, T2, TResult>? CreateFunc<T1, T2, TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectFuncMethod<T1, T2, TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenFuncMethod<,,,>), [typeof(T1), typeof(T2), typeof(TResult)]);
+
+    public static IScriptObjectFuncMethod<T1, T2, T3, TResult>? GetFunc<T1, T2, T3, TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectFuncMethod<T1, T2, T3, TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectFuncMethod<T1, T2, T3, TResult>? GetFunc<T1, T2, T3, TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectFuncMethod<T1, T2, T3, TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectFuncMethod<T1, T2, T3, TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectFuncMethod<T1, T2, T3, TResult>? CreateFunc<T1, T2, T3, TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectFuncMethod<T1, T2, T3, TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenFuncMethod<,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(TResult)]);
+    public static IScriptObjectFuncMethod<T1, T2, T3, TResult>? CreateFunc<T1, T2, T3, TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectFuncMethod<T1, T2, T3, TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenFuncMethod<,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(TResult)]);
+
+    public static IScriptObjectFuncMethod<T1, T2, T3, T4, TResult>? GetFunc<T1, T2, T3, T4, TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectFuncMethod<T1, T2, T3, T4, TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectFuncMethod<T1, T2, T3, T4, TResult>? GetFunc<T1, T2, T3, T4, TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectFuncMethod<T1, T2, T3, T4, TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectFuncMethod<T1, T2, T3, T4, TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectFuncMethod<T1, T2, T3, T4, TResult>? CreateFunc<T1, T2, T3, T4, TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectFuncMethod<T1, T2, T3, T4, TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenFuncMethod<,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(TResult)]);
+    public static IScriptObjectFuncMethod<T1, T2, T3, T4, TResult>? CreateFunc<T1, T2, T3, T4, TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectFuncMethod<T1, T2, T3, T4, TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenFuncMethod<,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(TResult)]);
+
+    public static IScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>? GetFunc<T1, T2, T3, T4, T5, TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>? GetFunc<T1, T2, T3, T4, T5, TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>? CreateFunc<T1, T2, T3, T4, T5, TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenFuncMethod<,,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(TResult)]);
+    public static IScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>? CreateFunc<T1, T2, T3, T4, T5, TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenFuncMethod<,,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(TResult)]);
+
+    // ---- AsyncAction ----
+
+    public static IScriptObjectAsyncActionMethod? GetAsyncAction(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncActionMethod>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncActionMethod? GetAsyncAction(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncActionMethod>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncActionMethod>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncActionMethod? CreateAsyncAction(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncActionMethod>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncActionMethod<>), []);
+    public static IScriptObjectAsyncActionMethod? CreateAsyncAction(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncActionMethod>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncActionMethod<>), []);
+
+    public static IScriptObjectAsyncActionMethod<T1>? GetAsyncAction<T1>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncActionMethod<T1>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncActionMethod<T1>? GetAsyncAction<T1>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncActionMethod<T1>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncActionMethod<T1>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncActionMethod<T1>? CreateAsyncAction<T1>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncActionMethod<T1>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncActionMethod<,>), [typeof(T1)]);
+    public static IScriptObjectAsyncActionMethod<T1>? CreateAsyncAction<T1>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncActionMethod<T1>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncActionMethod<,>), [typeof(T1)]);
+
+    public static IScriptObjectAsyncActionMethod<T1, T2>? GetAsyncAction<T1, T2>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncActionMethod<T1, T2>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncActionMethod<T1, T2>? GetAsyncAction<T1, T2>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncActionMethod<T1, T2>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncActionMethod<T1, T2>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncActionMethod<T1, T2>? CreateAsyncAction<T1, T2>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncActionMethod<T1, T2>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncActionMethod<,,>), [typeof(T1), typeof(T2)]);
+    public static IScriptObjectAsyncActionMethod<T1, T2>? CreateAsyncAction<T1, T2>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncActionMethod<T1, T2>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncActionMethod<,,>), [typeof(T1), typeof(T2)]);
+
+    public static IScriptObjectAsyncActionMethod<T1, T2, T3>? GetAsyncAction<T1, T2, T3>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncActionMethod<T1, T2, T3>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncActionMethod<T1, T2, T3>? GetAsyncAction<T1, T2, T3>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncActionMethod<T1, T2, T3>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncActionMethod<T1, T2, T3>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncActionMethod<T1, T2, T3>? CreateAsyncAction<T1, T2, T3>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncActionMethod<T1, T2, T3>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncActionMethod<,,,>), [typeof(T1), typeof(T2), typeof(T3)]);
+    public static IScriptObjectAsyncActionMethod<T1, T2, T3>? CreateAsyncAction<T1, T2, T3>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncActionMethod<T1, T2, T3>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncActionMethod<,,,>), [typeof(T1), typeof(T2), typeof(T3)]);
+
+    public static IScriptObjectAsyncActionMethod<T1, T2, T3, T4>? GetAsyncAction<T1, T2, T3, T4>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncActionMethod<T1, T2, T3, T4>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncActionMethod<T1, T2, T3, T4>? GetAsyncAction<T1, T2, T3, T4>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncActionMethod<T1, T2, T3, T4>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncActionMethod<T1, T2, T3, T4>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncActionMethod<T1, T2, T3, T4>? CreateAsyncAction<T1, T2, T3, T4>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncActionMethod<T1, T2, T3, T4>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncActionMethod<,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+    public static IScriptObjectAsyncActionMethod<T1, T2, T3, T4>? CreateAsyncAction<T1, T2, T3, T4>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncActionMethod<T1, T2, T3, T4>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncActionMethod<,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+
+    public static IScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>? GetAsyncAction<T1, T2, T3, T4, T5>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>? GetAsyncAction<T1, T2, T3, T4, T5>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>? CreateAsyncAction<T1, T2, T3, T4, T5>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncActionMethod<,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+    public static IScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>? CreateAsyncAction<T1, T2, T3, T4, T5>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncActionMethod<,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+
+    // ---- AsyncFunc ----
+
+    public static IScriptObjectAsyncFuncMethod<TResult>? GetAsyncFunc<TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncFuncMethod<TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncFuncMethod<TResult>? GetAsyncFunc<TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncFuncMethod<TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncFuncMethod<TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncFuncMethod<TResult>? CreateAsyncFunc<TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncFuncMethod<TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncFuncMethod<,>), [typeof(TResult)]);
+    public static IScriptObjectAsyncFuncMethod<TResult>? CreateAsyncFunc<TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncFuncMethod<TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncFuncMethod<,>), [typeof(TResult)]);
+
+    public static IScriptObjectAsyncFuncMethod<T1, TResult>? GetAsyncFunc<T1, TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncFuncMethod<T1, TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncFuncMethod<T1, TResult>? GetAsyncFunc<T1, TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncFuncMethod<T1, TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncFuncMethod<T1, TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncFuncMethod<T1, TResult>? CreateAsyncFunc<T1, TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncFuncMethod<T1, TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncFuncMethod<,,>), [typeof(T1), typeof(TResult)]);
+    public static IScriptObjectAsyncFuncMethod<T1, TResult>? CreateAsyncFunc<T1, TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncFuncMethod<T1, TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncFuncMethod<,,>), [typeof(T1), typeof(TResult)]);
+
+    public static IScriptObjectAsyncFuncMethod<T1, T2, TResult>? GetAsyncFunc<T1, T2, TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncFuncMethod<T1, T2, TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncFuncMethod<T1, T2, TResult>? GetAsyncFunc<T1, T2, TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncFuncMethod<T1, T2, TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncFuncMethod<T1, T2, TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncFuncMethod<T1, T2, TResult>? CreateAsyncFunc<T1, T2, TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncFuncMethod<T1, T2, TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncFuncMethod<,,,>), [typeof(T1), typeof(T2), typeof(TResult)]);
+    public static IScriptObjectAsyncFuncMethod<T1, T2, TResult>? CreateAsyncFunc<T1, T2, TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncFuncMethod<T1, T2, TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncFuncMethod<,,,>), [typeof(T1), typeof(T2), typeof(TResult)]);
+
+    public static IScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>? GetAsyncFunc<T1, T2, T3, TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>? GetAsyncFunc<T1, T2, T3, TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>? CreateAsyncFunc<T1, T2, T3, TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncFuncMethod<,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(TResult)]);
+    public static IScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>? CreateAsyncFunc<T1, T2, T3, TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncFuncMethod<,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(TResult)]);
+
+    public static IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>? GetAsyncFunc<T1, T2, T3, T4, TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>? GetAsyncFunc<T1, T2, T3, T4, TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>? CreateAsyncFunc<T1, T2, T3, T4, TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncFuncMethod<,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(TResult)]);
+    public static IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>? CreateAsyncFunc<T1, T2, T3, T4, TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncFuncMethod<,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(TResult)]);
+
+    public static IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>? GetAsyncFunc<T1, T2, T3, T4, T5, TResult>(Type instanceType, MemberKey uniqueKey) =>
+        GetUnique<IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>>(instanceType, uniqueKey);
 
     public static IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>? GetAsyncFunc<T1, T2, T3, T4, T5, TResult>(Type instanceType, string cacheKey) =>
-        Get<IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>>(instanceType, cacheKey);
+        GetShape<IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>>(instanceType, cacheKey);
 
-    public static IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>? CreateAsyncFunc<T1, T2, T3, T4, T5, TResult>(Type instanceType, string cacheKey, MethodInfo method) =>
-        Create<IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>>(instanceType, cacheKey, method, typeof(ScriptObjectOpenAsyncFuncMethod<,,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(TResult)]);
+    public static IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>? CreateAsyncFunc<T1, T2, T3, T4, T5, TResult>(Type instanceType, MemberKey uniqueKey, string cacheKey, int overloadCount, MethodInfo method) =>
+        Create<IScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>>(instanceType, uniqueKey, cacheKey, overloadCount, method, typeof(ScriptObjectOpenAsyncFuncMethod<,,,,,,>), [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(TResult)]);
 
-    private static TInterface? Get<TInterface>(Type instanceType, string cacheKey)
+    private static TInterface? GetUnique<TInterface>(Type instanceType, MemberKey uniqueKey)
         where TInterface : class =>
-        Cache.TryGetValue(instanceType, out var bucket) && bucket.TryGetValue(cacheKey, out var wrapper)
+        UniqueCache.TryGetValue(instanceType, out var bucket) && bucket.TryGetValue(uniqueKey, out var wrapper)
+            ? wrapper as TInterface
+            : null;
+
+    private static TInterface? GetShape<TInterface>(Type instanceType, string cacheKey)
+        where TInterface : class =>
+        ShapeCache.TryGetValue(instanceType, out var bucket) && bucket.TryGetValue(cacheKey, out var wrapper)
             ? wrapper as TInterface
             : null;
 
     /// <summary>
-    /// 值类型实例无法创建开放实例委托（首参必须 byref），直接返回 null 由调用方回退闭包绑定，
-    /// 不写入类型级缓存。cacheKey 含全部泛型形状，同键不会出现形态冲突。
+    /// 值类型实例无法创建开放实例委托（首参必须 byref），直接返回 null 由调用方回退闭包绑定，不写入类型级缓存。
+    /// overloadCount 为 1 表示方法名在该类型中唯一，此时额外写入唯一层；否则只写形状层避免重载互相覆盖。
     /// </summary>
-    private static TInterface? Create<TInterface>(Type instanceType, string cacheKey, MethodInfo method, Type openDefinition, Type[] genericArgs)
+    private static TInterface? Create<TInterface>(
+        Type instanceType,
+        MemberKey uniqueKey,
+        string cacheKey,
+        int overloadCount,
+        MethodInfo method,
+        Type openDefinition,
+        Type[] genericArgs)
         where TInterface : class
     {
         if (instanceType.IsValueType)
@@ -179,12 +274,21 @@ public static class ScriptObjectFuncHelper
             return null;
         }
 
-        var bucket = Cache.GetValue(instanceType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
-        return bucket.GetOrAdd(cacheKey, _ => Activator.CreateInstance(
+        var shapeBucket = ShapeCache.GetValue(
+            instanceType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
+        var created = (TInterface)shapeBucket.GetOrAdd(cacheKey, _ => Activator.CreateInstance(
             openDefinition.MakeGenericType([method.DeclaringType!, .. genericArgs]),
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
             null,
             [method],
-            null)!) as TInterface;
+            null)!);
+
+        if (overloadCount == 1)
+        {
+            var uniqueBucket = UniqueCache.GetValue(instanceType, static _ => new ConcurrentDictionary<MemberKey, object>());
+            uniqueBucket.TryAdd(uniqueKey, created);
+        }
+
+        return created;
     }
 }
