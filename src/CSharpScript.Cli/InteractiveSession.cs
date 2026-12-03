@@ -125,23 +125,28 @@ public sealed class InteractiveSession : IDisposable
 
     private string LoadScript(string path, string? explicitName)
     {
+        var name = explicitName ?? EnsureUnique(DefaultScriptName(path));
+        ValidateName(name);
+
         var script = _engine.LoadFile(path);
-        return Assign(explicitName, DefaultScriptName(path), script);
+        Store(name, script);
+        return name;
     }
 
     private bool CreateObject(IReadOnlyList<CommandToken> tokens)
     {
-        var (positional, explicitName) = SplitNameOption(tokens.Skip(1).ToList());
-        if (positional.Count < 2)
+        if (tokens.Count < 4)
         {
-            throw new CliUsageException("用法: obj <脚本变量> <类型名> [参数...] [--as 变量名]");
+            throw new CliUsageException("用法: obj <变量名> <脚本变量> <类型名> [参数...]");
         }
 
-        var script = GetScript(positional[0].Text);
-        var typeName = positional[1].Text;
-        var arguments = ResolveArguments(positional.Skip(2));
-        var instance = script.CreateObject(typeName, arguments);
-        var name = Assign(explicitName, DefaultVariableName(typeName), instance);
+        var name = tokens[1].Text;
+        ValidateName(name);
+
+        var script = GetScript(tokens[2].Text);
+        var typeName = tokens[3].Text;
+        var instance = script.CreateObject(typeName, ResolveArguments(tokens.Skip(4)));
+        Store(name, instance);
 
         _output.WriteLine($"已创建对象 {typeName} → {name}");
         return true;
@@ -149,17 +154,19 @@ public sealed class InteractiveSession : IDisposable
 
     private bool CreateMethod(IReadOnlyList<CommandToken> tokens)
     {
-        var (positional, explicitName) = SplitNameOption(tokens.Skip(1).ToList());
-        if (positional.Count is < 2 or > 3)
+        if (tokens.Count is < 4 or > 5)
         {
-            throw new CliUsageException("用法: func <脚本变量> <类型名.方法名> [参数个数] [--as 变量名]");
+            throw new CliUsageException("用法: func <变量名> <脚本变量> <类型名.方法名> [参数个数]");
         }
 
-        var script = GetScript(positional[0].Text);
-        var qualifiedName = positional[1].Text;
-        var parameterCount = positional.Count == 3 ? ParseParameterCount(positional[2].Text) : (int?)null;
+        var name = tokens[1].Text;
+        ValidateName(name);
+
+        var script = GetScript(tokens[2].Text);
+        var qualifiedName = tokens[3].Text;
+        var parameterCount = tokens.Count == 5 ? ParseParameterCount(tokens[4].Text) : (int?)null;
         var method = script.CreateMethod(qualifiedName, parameterCount);
-        var name = Assign(explicitName, DefaultVariableName(qualifiedName), method);
+        Store(name, method);
 
         _output.WriteLine($"已创建方法 {qualifiedName} → {name}");
         return true;
@@ -172,7 +179,8 @@ public sealed class InteractiveSession : IDisposable
             throw new CliUsageException("用法: mov <目标变量> <来源>，来源可为变量名、数字、true/false 或双引号字符串");
         }
 
-        var name = NormalizeAssignmentTarget(tokens[1].Text);
+        var name = tokens[1].Text;
+        ValidateName(name);
         var value = ResolveArgument(tokens[2]);
         Store(name, value);
 
@@ -224,15 +232,15 @@ public sealed class InteractiveSession : IDisposable
         _output.WriteLine(
             """
             交互模式命令：
-              load <脚本路径> [变量名]                加载脚本，默认变量名取文件名
-              obj <脚本变量> <类型名> [参数...]        创建脚本类型实例，默认变量名取类型名
-              func <脚本变量> <类型名.方法名> [参数个数] 创建静态方法句柄，默认变量名取方法名
-              mov <目标变量> <来源>                   把来源赋给变量，来源可为变量名、数字、true/false 或双引号字符串
-                  --as <变量名>                       上述 load/obj/func 可追加，显式指定变量名
-              vars                                    列出临时变量
-              rm <变量名>                             移除临时变量
-              help | ?                                显示本帮助
-              exit | quit                             退出
+              load <脚本路径> [变量名]                    加载脚本，默认变量名取文件名并加 $ 前缀
+              obj <变量名> <脚本变量> <类型名> [参数...]   创建脚本类型实例，变量名必须显式给出
+              func <变量名> <脚本变量> <类型名.方法名> [参数个数]
+                                                          创建静态方法句柄，变量名必须显式给出
+              mov <目标变量> <来源>                       把来源赋给变量，来源可为变量名、数字、true/false 或双引号字符串
+              vars                                        列出临时变量
+              rm <变量名>                                 移除临时变量
+              help | ?                                    显示本帮助
+              exit | quit                                 退出
 
             调用：<变量>.<成员> [参数...]
               <脚本变量>.Invoke <类型名.方法名> [参数...]   调用脚本静态方法
@@ -240,6 +248,8 @@ public sealed class InteractiveSession : IDisposable
               <方法变量>.Invoke [参数...]                  调用已创建的方法句柄
               <对象变量>.Invoke <方法名> [参数...]         调用对象方法
               <对象变量>.<方法名> [参数...]                同上，可省略 Invoke
+
+            变量名：可带 $ 前缀（默认变量名都带），其余必须是合法标识符且不能与命令同名。
 
             内置变量：$result 保存最近一次调用的返回值，$error 保存最近一次失败的异常，
                      两者互斥，成功调用会清掉 $error，失败调用会清掉 $result。
@@ -386,14 +396,6 @@ public sealed class InteractiveSession : IDisposable
             ?? throw new CliUsageException($"临时变量 {name} 不是脚本，请先用 load 加载脚本");
     }
 
-    private string Assign(string? explicitName, string defaultName, object value)
-    {
-        var name = explicitName ?? EnsureUnique(defaultName);
-        ValidateName(name);
-        Store(name, value);
-        return name;
-    }
-
     private void Store(string name, object? value)
     {
         if (_variables.TryGetValue(name, out var existing) &&
@@ -423,37 +425,24 @@ public sealed class InteractiveSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// 变量名允许 <c>$</c> 前缀（默认变量名统一用该形式），其后的部分必须是合法标识符且不能与命令同名。
+    /// </summary>
     private static void ValidateName(string name)
     {
-        if (string.IsNullOrEmpty(name) ||
-            (!char.IsLetter(name[0]) && name[0] != '_') ||
-            name.Any(ch => !char.IsLetterOrDigit(ch) && ch != '_'))
+        var bare = name.Length > 1 && name[0] == '$' ? name[1..] : name;
+
+        if (string.IsNullOrEmpty(bare) ||
+            (!char.IsLetter(bare[0]) && bare[0] != '_') ||
+            bare.Any(ch => !char.IsLetterOrDigit(ch) && ch != '_'))
         {
             throw new CliUsageException($"变量名无效: {name}");
         }
 
-        if (ReservedNames.Contains(name))
+        if (ReservedNames.Contains(bare))
         {
             throw new CliUsageException($"变量名不能与命令同名: {name}");
         }
-    }
-
-    private static (IReadOnlyList<CommandToken> Positional, string? Name) SplitNameOption(List<CommandToken> tokens)
-    {
-        var index = tokens.FindIndex(token => string.Equals(token.Text, "--as", StringComparison.Ordinal));
-        if (index < 0)
-        {
-            return (tokens, null);
-        }
-
-        if (index + 1 >= tokens.Count)
-        {
-            throw new CliUsageException("--as 后缺少变量名");
-        }
-
-        var name = tokens[index + 1].Text;
-        tokens.RemoveRange(index, 2);
-        return (tokens, name);
     }
 
     private static int ParseParameterCount(string value) =>
@@ -488,34 +477,10 @@ public sealed class InteractiveSession : IDisposable
     }
 
     /// <summary>
-    /// 赋值目标：<c>$</c> 开头视为内置变量，其余必须是合法标识符且不能与命令同名。
+    /// 脚本变量默认名：文件名去掉非法字符后加 <c>$</c> 前缀。
     /// </summary>
-    private static string NormalizeAssignmentTarget(string name)
-    {
-        if (name.Length > 1 && name[0] == '$')
-        {
-            return name;
-        }
-
-        ValidateName(name);
-        return name;
-    }
-
     private static string DefaultScriptName(string path) =>
-        SanitizeName(Path.GetFileNameWithoutExtension(path), "script");
-
-    private static string DefaultVariableName(string qualifiedName)
-    {
-        var name = qualifiedName.Split('.')[^1];
-        var tick = name.IndexOf('`', StringComparison.Ordinal);
-        if (tick > 0)
-        {
-            name = name[..tick];
-        }
-
-        name = SanitizeName(name, "value");
-        return string.Concat(char.ToLowerInvariant(name[0]), name[1..]);
-    }
+        "$" + SanitizeName(Path.GetFileNameWithoutExtension(path), "script");
 
     private static string SanitizeName(string raw, string fallback)
     {

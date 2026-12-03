@@ -31,7 +31,7 @@ public class CliRunnerTests
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        using var input = new StringReader("main.Invoke BasicSample.Add 1 2\nexit\n");
+        using var input = new StringReader("$main.Invoke BasicSample.Add 1 2\nexit\n");
         var script = Path.Combine(RepoPaths.Root, "samples/basic/main.scs");
 
         var code = await CliRunner.RunAsync([script], output, error, input);

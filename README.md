@@ -255,7 +255,7 @@ dotnet run --project src/CSharpScript.Cli -- samples/host-variables/main.scs Hos
 
 ```text
 CSharpScript.Cli <脚本.scs> <类名.方法名> [参数...]
-CSharpScript.Cli <脚本.scs>      # 加载后进入交互模式
+CSharpScript.Cli <脚本.scs>      # 加载后进入交互模式，变量名 $<文件名>
 CSharpScript.Cli                 # 直接进入交互模式
 ```
 
@@ -266,37 +266,38 @@ CLI 按点分隔全名调用静态方法，类名必须显式写出。
 不带参数、或只给脚本路径时进入 REPL。交互模式把加载的脚本、脚本对象、静态方法句柄放进临时变量表，之后按 `变量.成员 参数...` 调用：
 
 ```text
-> load samples/instance/main.scs inst
-已加载 samples/instance/main.scs → inst
-> obj inst Counter 10
-已创建对象 Counter → counter
-> counter.Add 5
+> load samples/instance/main.scs
+已加载 samples/instance/main.scs → $main
+> obj $counter $main Counter 10
+已创建对象 Counter → $counter
+> $counter.Add 5
 => 15
-> func inst InstanceSample.Run
-已创建方法 InstanceSample.Run → run
-> run.Invoke
+> func $run $main InstanceSample.Run
+已创建方法 InstanceSample.Run → $run
+> $run.Invoke
 => 15
 > vars
-inst : Script(CSharpScript.User.…)
-counter : Object(Counter)
-run : Method(InstanceSample.Run)
+$main : Script(CSharpScript.User.…)
+$counter : Object(Counter)
+$run : Method(InstanceSample.Run)
 $result : Int32
 > exit
 ```
 
 | 命令 | 说明 |
 | --- | --- |
-| `load <脚本路径> [变量名]` | 加载脚本，默认变量名取文件名 |
-| `obj <脚本变量> <类型名> [参数...]` | 创建脚本类型实例，默认变量名取类型名 |
-| `func <脚本变量> <类名.方法名> [参数个数]` | 创建静态方法句柄，默认变量名取方法名 |
+| `load <脚本路径> [变量名]` | 加载脚本，默认变量名取文件名并加 `$` 前缀 |
+| `obj <变量名> <脚本变量> <类型名> [参数...]` | 创建脚本类型实例，变量名必须显式写出 |
+| `func <变量名> <脚本变量> <类名.方法名> [参数个数]` | 创建静态方法句柄，变量名必须显式写出 |
 | `mov <目标变量> <来源>` | 赋值，来源可为变量名、数字、`true`/`false` 或双引号字符串 |
-| `--as <变量名>` | 追加在 `load` / `obj` / `func` 后，显式指定变量名 |
 | `vars` / `rm <变量名>` | 列出 / 移除临时变量 |
 | `help` / `exit` | 显示帮助 / 退出 |
 
-调用行按 `CompiledScript` → `ScriptMethod` → `ScriptObject` 的顺序分派：脚本可用 `main.Invoke BasicSample.Add 2 3` 或省略 `Invoke` 写 `main.BasicSample.Add 2 3`；方法句柄用 `run.Invoke`；对象用 `counter.Add 5` 或 `counter.Invoke Add 5`。
+`obj` 与 `func` 的第一个参数就是新变量名，没有默认名字；变量名可带 `$` 前缀（默认名一律带），不带也能用，但必须是合法标识符且不能与命令同名。
 
-实参规则很严格：**只有数字、`true`/`false` 和双引号字符串是字面量，其余一律当临时变量名解析**，所以 `main.Invoke BasicSample.Add 1 2` 传的是两个整数，而 `k.Invoke Kit.Echo "hi"` 传字符串，写成 `k.Invoke Kit.Echo hi` 会报"未找到临时变量: hi"。类型名、方法名、脚本路径、变量名这些名称位置不受此限制，不需要引号。
+调用行按 `CompiledScript` → `ScriptMethod` → `ScriptObject` 的顺序分派：脚本可用 `$main.Invoke BasicSample.Add 2 3` 或省略 `Invoke` 写 `$main.BasicSample.Add 2 3`；方法句柄用 `$run.Invoke`；对象用 `$counter.Add 5` 或 `$counter.Invoke Add 5`。
+
+实参规则很严格：**只有数字、`true`/`false` 和双引号字符串是字面量，其余一律当临时变量名解析**，所以 `$main.Invoke BasicSample.Add 1 2` 传的是两个整数，而 `k.Invoke Kit.Echo "hi"` 传字符串，写成 `k.Invoke Kit.Echo hi` 会报"未找到临时变量: hi"。类型名、方法名、脚本路径、变量名这些名称位置不受此限制，不需要引号。
 
 ```text
 > k.Invoke Kit.Sum 1 2
@@ -307,9 +308,9 @@ $result : Int32
 => 13
 ```
 
-`mov` 是浅赋值：赋值脚本或对象变量时两个名字指向同一实例，`mov c counter` 之后 `c.Add 5` 与 `counter.Add 5` 改的是同一个对象。
+`mov` 是浅赋值：赋值脚本或对象变量时两个名字指向同一实例，`mov c $counter` 之后 `c.Add 5` 与 `$counter.Add 5` 改的是同一个对象。
 
-每次调用成功后返回值写入内置变量 `$result`，失败时异常写入 `$error`，两者互斥：成功会清掉 `$error`，失败会清掉 `$result`。所以可以直接 `counter.Add $result` 把上一次结果当参数传下去。
+每次调用成功后返回值写入内置变量 `$result`，失败时异常写入 `$error`，两者互斥：成功会清掉 `$error`，失败会清掉 `$result`。所以可以直接 `$counter.Add $result` 把上一次结果当参数传下去。
 
 ## 主要 API
 
@@ -336,7 +337,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，142 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，147 个测试全部通过。
 
 ## 限制
 

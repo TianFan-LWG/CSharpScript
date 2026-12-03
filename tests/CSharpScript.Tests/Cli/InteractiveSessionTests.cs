@@ -48,17 +48,17 @@ public class InteractiveSessionTests
     }
 
     [Fact]
-    public async Task ObjectCommand_CreatesInstanceWithDefaultNameAndInvokesWithArguments()
+    public async Task ObjectCommand_NamesVariableFromFirstArgumentAndInvokesWithArguments()
     {
         var (_, output, error) = await RunAsync(
             $"""
              load "{InstanceScript}" inst
-             obj inst Counter 10
-             counter.Add 5
+             obj $counter inst Counter 10
+             $counter.Add 5
              exit
              """);
 
-        Assert.Contains("已创建对象 Counter → counter", output);
+        Assert.Contains("已创建对象 Counter → $counter", output);
         Assert.Contains("=> 15", output);
         Assert.Empty(error);
     }
@@ -69,13 +69,44 @@ public class InteractiveSessionTests
         var (_, output, _) = await RunAsync(
             $"""
              load "{InstanceScript}" inst
-             func inst InstanceSample.Run
-             run.Invoke
+             func $run inst InstanceSample.Run
+             $run.Invoke
              exit
              """);
 
-        Assert.Contains("已创建方法 InstanceSample.Run → run", output);
+        Assert.Contains("已创建方法 InstanceSample.Run → $run", output);
         Assert.Contains("=> 15", output);
+    }
+
+    [Fact]
+    public async Task ObjectAndFuncCommands_RequireExplicitVariableName()
+    {
+        var (_, _, error) = await RunAsync(
+            $"""
+             load "{InstanceScript}" inst
+             obj inst Counter
+             func inst InstanceSample.Run
+             vars
+             exit
+             """);
+
+        Assert.Contains("用法: obj <变量名> <脚本变量> <类型名>", error);
+        Assert.Contains("用法: func <变量名> <脚本变量> <类型名.方法名>", error);
+    }
+
+    [Fact]
+    public async Task ObjectCommand_RejectsInvalidVariableName()
+    {
+        var (_, _, error) = await RunAsync(
+            $"""
+             load "{InstanceScript}" inst
+             obj 1bad inst Counter
+             obj load inst Counter
+             exit
+             """);
+
+        Assert.Contains("变量名无效: 1bad", error);
+        Assert.Contains("变量名不能与命令同名: load", error);
     }
 
     [Fact]
@@ -103,9 +134,9 @@ public class InteractiveSessionTests
         var (_, output, _) = await RunAsync(
             $"""
              load "{InstanceScript}" inst
-             obj inst Counter 10
-             counter.Add 5
-             counter.Add $result
+             obj $counter inst Counter 10
+             $counter.Add 5
+             $counter.Add $result
              exit
              """);
 
@@ -148,13 +179,43 @@ public class InteractiveSessionTests
     {
         var (code, output, _) = await RunAsync(
             """
-            main.Invoke BasicSample.Add 1 2
+            $main.Invoke BasicSample.Add 1 2
             exit
             """,
             BasicScript);
 
         Assert.Equal(0, code);
         Assert.Contains("=> 4", output);
+    }
+
+    [Fact]
+    public async Task Load_UsesDollarPrefixedFileNameAsDefaultName()
+    {
+        var (_, output, _) = await RunAsync(
+            $"""
+             load "{BasicScript}"
+             vars
+             exit
+             """);
+
+        Assert.Contains("→ $main", output);
+        Assert.Contains("$main : Script(", output);
+    }
+
+    [Fact]
+    public async Task Load_DeduplicatesRepeatedDefaultName()
+    {
+        var (_, output, _) = await RunAsync(
+            $"""
+             load "{BasicScript}"
+             load "{BasicScript}"
+             vars
+             exit
+             """);
+
+        Assert.Contains("→ $main2", output);
+        Assert.Contains("$main : Script(", output);
+        Assert.Contains("$main2 : Script(", output);
     }
 
     [Fact]
@@ -175,14 +236,14 @@ public class InteractiveSessionTests
         var (_, output, error) = await RunAsync(
             $"""
              load "{InstanceScript}" inst
-             obj inst Counter
-             rm counter
-             counter.Add 1
+             obj $counter inst Counter
+             rm $counter
+             $counter.Add 1
              exit
              """);
 
-        Assert.Contains("已移除 counter", output);
-        Assert.Contains("未找到临时变量: counter", error);
+        Assert.Contains("已移除 $counter", output);
+        Assert.Contains("未找到临时变量: $counter", error);
     }
 
     [Fact]
@@ -312,16 +373,35 @@ public class InteractiveSessionTests
         var (_, output, _) = await RunAsync(
             $"""
              load "{InstanceScript}" inst
-             obj inst Counter 10
-             mov c counter
+             obj $counter inst Counter 10
+             mov c $counter
              c.Add 5
-             counter.Add $result
+             $counter.Add $result
              exit
              """);
 
         Assert.Contains("已赋值 c = Object(Counter)", output);
         Assert.Contains("=> 15", output);
         Assert.Contains("=> 30", output);
+    }
+
+    [Fact]
+    public async Task MoveCommand_AcceptsDollarPrefixedTarget()
+    {
+        using var temp = new TempDirectory();
+        var kit = WriteKit(temp);
+        var (_, output, error) = await RunAsync(
+            $"""
+             load "{kit}" k
+             k.Invoke Kit.Sum 1 2
+             mov $total $result
+             k.Invoke Kit.Sum $total 10
+             exit
+             """);
+
+        Assert.Contains("已赋值 $total = Int32", output);
+        Assert.Contains("=> 13", output);
+        Assert.Empty(error);
     }
 
     [Fact]
