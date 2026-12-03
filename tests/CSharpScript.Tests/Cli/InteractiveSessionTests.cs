@@ -411,4 +411,80 @@ public class InteractiveSessionTests
 
         Assert.Contains("变量名无效", error);
     }
+
+    [Fact]
+    public async Task Print_OutputsScalarStringAndHandleValues()
+    {
+        var (_, output, error) = await RunAsync(
+            $"""
+             load "{InstanceScript}"
+             obj $counter $main Counter 10
+             func $run $main InstanceSample.Run
+             $counter.Add 5
+             mov $greeting "hi there"
+             print $result
+             print $greeting
+             print $counter
+             print $main
+             exit
+             """);
+
+        Assert.Contains("$result = 15", output);
+        Assert.Contains("$greeting = \"hi there\"", output);
+        Assert.Contains("$counter = Object(", output);
+        Assert.Contains("$main = Script(", output);
+        Assert.Empty(error);
+    }
+
+    [Fact]
+    public async Task Print_ResolvesNameWithoutDollarPrefix()
+    {
+        var (_, output, _) = await RunAsync(
+            $"""
+             load "{InstanceScript}"
+             obj $counter $main Counter 10
+             $counter.Add 5
+             print counter result
+             exit
+             """);
+
+        Assert.Contains("$counter = Object(", output);
+        Assert.Contains("$result = 15", output);
+    }
+
+    [Fact]
+    public async Task Print_PrintsExceptionMessageForErrorVariable()
+    {
+        var (_, output, _) = await RunAsync(
+            $"""
+             load "{BasicScript}"
+             $main.Invoke BasicSample.Missing
+             print error
+             exit
+             """);
+
+        Assert.Contains("$error = ScriptInvocationException: ", output);
+    }
+
+    [Fact]
+    public async Task Print_UnknownVariableReportsErrorWithoutPartialOutput()
+    {
+        var (_, output, error) = await RunAsync(
+            $"""
+             load "{BasicScript}"
+             print $main nosuch
+             exit
+             """);
+
+        Assert.Contains("未找到临时变量: nosuch", error);
+        Assert.DoesNotContain("$main = Script(", output);
+    }
+
+    [Fact]
+    public async Task Print_WithoutArgumentReportsUsage()
+    {
+        var (_, _, error) = await RunAsync("print\nexit\n");
+
+        Assert.Contains("用法: print <变量名> [变量名...]", error);
+    }
 }

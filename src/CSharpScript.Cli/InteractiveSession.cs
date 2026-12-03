@@ -17,7 +17,7 @@ public sealed class InteractiveSession : IDisposable
 
     private static readonly HashSet<string> ReservedNames = new(StringComparer.Ordinal)
     {
-        "load", "obj", "func", "mov", "vars", "rm", "del", "help", "exit", "quit"
+        "load", "obj", "func", "mov", "print", "vars", "rm", "del", "help", "exit", "quit"
     };
 
     private readonly ScriptEngine _engine = new();
@@ -104,6 +104,7 @@ public sealed class InteractiveSession : IDisposable
             "obj" => CreateObject(tokens),
             "func" => CreateMethod(tokens),
             "mov" => Move(tokens),
+            "print" => Print(tokens),
             "vars" => ListVariables(),
             "rm" or "del" => Remove(tokens),
             _ => await InvokeMemberAsync(tokens)
@@ -188,6 +189,40 @@ public sealed class InteractiveSession : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// 输出变量值，可一次给多个变量。变量名省略 <c>$</c> 时按带前缀的名字再找一次。
+    /// </summary>
+    private bool Print(IReadOnlyList<CommandToken> tokens)
+    {
+        if (tokens.Count < 2)
+        {
+            throw new CliUsageException("用法: print <变量名> [变量名...]");
+        }
+
+        // 先把名字全部解析完再输出，避免中途报错时只吐了一半。
+        var names = tokens.Skip(1).Select(token => ResolveVariableName(token.Text)).ToArray();
+        foreach (var name in names)
+        {
+            _variables.TryGetValue(name, out var value);
+            _output.WriteLine($"{name} = {FormatPrintable(value)}");
+        }
+
+        return true;
+    }
+
+    private string ResolveVariableName(string name)
+    {
+        if (_variables.ContainsKey(name))
+        {
+            return name;
+        }
+
+        var prefixed = "$" + name;
+        return _variables.ContainsKey(prefixed)
+            ? prefixed
+            : throw new CliUsageException($"未找到临时变量: {name}");
+    }
+
     private bool ListVariables()
     {
         if (_variables.Count == 0)
@@ -237,6 +272,7 @@ public sealed class InteractiveSession : IDisposable
               func <变量名> <脚本变量> <类型名.方法名> [参数个数]
                                                           创建静态方法句柄，变量名必须显式给出
               mov <目标变量> <来源>                       把来源赋给变量，来源可为变量名、数字、true/false 或双引号字符串
+              print <变量名> [变量名...]                  输出变量值
               vars                                        列出临时变量
               rm <变量名>                                 移除临时变量
               help | ?                                    显示本帮助
@@ -373,6 +409,17 @@ public sealed class InteractiveSession : IDisposable
         string text => $"\"{text}\"",
         IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture) ?? string.Empty,
         _ => value.ToString() ?? string.Empty
+    };
+
+    /// <summary>
+    /// <c>print</c> 的取值展示：脚本 / 方法 / 对象给类型摘要，异常给类型加消息，其余按调用结果的格式输出。
+    /// </summary>
+    private static string FormatPrintable(object? value) => value switch
+    {
+        null => "null",
+        CompiledScript or ScriptMethod or ScriptObject => Describe(value),
+        Exception exception => $"{exception.GetType().Name}: {exception.Message}",
+        _ => FormatValue(value)
     };
 
     private static string Describe(object? value) => value switch

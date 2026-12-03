@@ -290,6 +290,7 @@ $result : Int32
 | `obj <变量名> <脚本变量> <类型名> [参数...]` | 创建脚本类型实例，变量名必须显式写出 |
 | `func <变量名> <脚本变量> <类名.方法名> [参数个数]` | 创建静态方法句柄，变量名必须显式写出 |
 | `mov <目标变量> <来源>` | 赋值，来源可为变量名、数字、`true`/`false` 或双引号字符串 |
+| `print <变量名> [变量名...]` | 输出变量值，可一次给多个 |
 | `vars` / `rm <变量名>` | 列出 / 移除临时变量 |
 | `help` / `exit` | 显示帮助 / 退出 |
 
@@ -309,6 +310,16 @@ $result : Int32
 ```
 
 `mov` 是浅赋值：赋值脚本或对象变量时两个名字指向同一实例，`mov c $counter` 之后 `c.Add 5` 与 `$counter.Add 5` 改的是同一个对象。
+
+`print` 输出变量的值，一次可以给多个：标量按调用结果同样的格式（字符串带引号），脚本 / 方法 / 对象给 `Script(…)` / `Method(…)` / `Object(…)` 摘要，`$error` 给异常类型加消息。变量名可以省掉 `$` 前缀，`print counter` 会去匹配 `$counter`。
+
+```text
+> $counter.Add 5
+=> 15
+> print result counter
+$result = 15
+$counter = Object(Counter)
+```
 
 每次调用成功后返回值写入内置变量 `$result`，失败时异常写入 `$error`，两者互斥：成功会清掉 `$error`，失败会清掉 `$result`。所以可以直接 `$counter.Add $result` 把上一次结果当参数传下去。
 
@@ -337,7 +348,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，147 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，152 个测试全部通过。
 
 ## 限制
 
