@@ -64,7 +64,7 @@ ScriptImportException.cs[ER5T]: F:表示导入路径不存在或循环导入的�
 ScriptInvocationException.cs[ER5T]: F:表示方法、成员或调用失败 | R:code:src/CSharpScript/CompiledScript.cs | A:提供消息与内层异常两种构造；由方法查找、类型解析与成员写入失败抛出 | S:-
 
 ===/<repository>/src/CSharpScript/Importing/===
-ImportResolver.cs[AG9S]: F:递归解析脚本 import 并构造去重来源列表 | R:code:src/CSharpScript/Preprocessing/SourcePreprocessor.cs,code:src/CSharpScript/Importing/ScriptSource.cs,code:src/CSharpScript/Exceptions/ScriptImportException.cs | A:从文件或虚拟源出发，按完整路径去重并缓存；相对导入先按当前文件目录再按搜索路径查找；被导入脚本先于导入方输出 | S:Windows 路径比较忽略大小写；循环导入抛 ScriptImportException 并附文件名链；找不到文件同样抛该异常
+ImportResolver.cs[AG9S]: F:递归解析脚本 import 并构造去重来源列表 | R:code:src/CSharpScript/Preprocessing/SourcePreprocessor.cs,code:src/CSharpScript/Importing/ScriptSource.cs,code:src/CSharpScript/Exceptions/ScriptImportException.cs | A:从文件或虚拟源出发，在本次解析内按完整路径去重并缓存，缓存不跨解析调用复用；相对导入先按当前文件目录再按搜索路径查找；被导入脚本先于导入方输出 | S:Windows 路径比较忽略大小写；循环导入抛 ScriptImportException 并附文件名链，找不到文件同样抛该异常；跨调用的内容缓存会让脚本热更拿到旧源码，所以每次解析都重新读取磁盘
 ScriptSource.cs[CG4T]: F:表示一份脚本文本及其规范路径 | R:code:src/CSharpScript/Importing/ImportResolver.cs | A:不可变 record，携带规范化完整路径与预处理后的脚本文本 | S:-
 
 ===/<repository>/src/CSharpScript/Preprocessing/===
