@@ -14,12 +14,16 @@ namespace CSharpScript;
 /// 调用方先 Get 判空，未命中才 FindMember，再 Create，避免热路径分配查找闭包。
 /// 开放委托包装与表达式树包装均按实例参数化，可跨实例共享；
 /// 值类型实例的闭包绑定（setter 改箱子字段）不可共享，Create 时直接构建、不写入类型级缓存。
+/// 静态成员另有两组同构缓存与构建入口（GetStatic*/CreateStatic*）：读写成 Func&lt;T&gt; 与 Action&lt;T&gt;，
+/// 没有实例参数，因此不存在值类型闭包回退。
 /// cacheKey 必须包含成员名、方向与泛型参数类型，保证同键构建结果唯一。
 /// </summary>
 internal static class MemberAccessor
 {
     private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, object>> GetterCache = new();
     private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, object>> SetterCache = new();
+    private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, object>> StaticGetterCache = new();
+    private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, object>> StaticSetterCache = new();
 
     public static Func<object?, T>? GetGetter<T>(Type instanceType, string cacheKey) =>
         GetterCache.TryGetValue(instanceType, out var bucket) && bucket.TryGetValue(cacheKey, out var accessor)
@@ -51,6 +55,65 @@ internal static class MemberAccessor
 
         var bucket = SetterCache.GetValue(instanceType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
         return (Action<object?, T>)bucket.GetOrAdd(cacheKey, _ => BuildSetter<T>(member, instanceType, instance));
+    }
+
+    public static Func<T>? GetStaticGetter<T>(Type declaringType, string cacheKey) =>
+        StaticGetterCache.TryGetValue(declaringType, out var bucket) && bucket.TryGetValue(cacheKey, out var accessor)
+            ? accessor as Func<T>
+            : null;
+
+    public static Func<T> CreateStaticGetter<T>(Type declaringType, string cacheKey, MemberInfo member)
+    {
+        var bucket = StaticGetterCache.GetValue(declaringType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
+        return (Func<T>)bucket.GetOrAdd(cacheKey, _ => BuildStaticGetter<T>(member));
+    }
+
+    public static Action<T>? GetStaticSetter<T>(Type declaringType, string cacheKey) =>
+        StaticSetterCache.TryGetValue(declaringType, out var bucket) && bucket.TryGetValue(cacheKey, out var accessor)
+            ? accessor as Action<T>
+            : null;
+
+    public static Action<T> CreateStaticSetter<T>(Type declaringType, string cacheKey, MemberInfo member)
+    {
+        var bucket = StaticSetterCache.GetValue(declaringType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
+        return (Action<T>)bucket.GetOrAdd(cacheKey, _ => BuildStaticSetter<T>(member));
+    }
+
+    private static Func<T> BuildStaticGetter<T>(MemberInfo member)
+    {
+        if (member is PropertyInfo property && typeof(T) == property.PropertyType)
+        {
+            var getMethod = property.GetMethod
+                ?? throw new ScriptInvocationException($"成员 {member.Name} 没有 getter");
+            return (Func<T>)getMethod.CreateDelegate(typeof(Func<T>));
+        }
+
+        var body = Expression.Convert(Expression.MakeMemberAccess(null, member), typeof(T));
+        return Expression.Lambda<Func<T>>(body).Compile();
+    }
+
+    private static Action<T> BuildStaticSetter<T>(MemberInfo member)
+    {
+        if (member is PropertyInfo property && typeof(T) == property.PropertyType)
+        {
+            var setMethod = property.SetMethod
+                ?? throw new ScriptInvocationException($"成员 {member.Name} 没有 setter");
+            return (Action<T>)setMethod.CreateDelegate(typeof(Action<T>));
+        }
+
+        var valueParameter = Expression.Parameter(typeof(T), "value");
+        Expression assignment = member switch
+        {
+            FieldInfo field => Expression.Assign(
+                Expression.Field(null, field),
+                Expression.Convert(valueParameter, field.FieldType)),
+            PropertyInfo prop => Expression.Call(
+                prop.SetMethod
+                    ?? throw new ScriptInvocationException($"成员 {member.Name} 没有 setter"),
+                Expression.Convert(valueParameter, prop.PropertyType)),
+            _ => throw new ScriptInvocationException($"不支持的成员类型 {member.GetType().Name}: {member.Name}")
+        };
+        return Expression.Lambda<Action<T>>(assignment, valueParameter).Compile();
     }
 
     private static Func<object?, T> BuildGetter<T>(MemberInfo member, Type instanceType, object instance)

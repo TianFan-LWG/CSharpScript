@@ -142,6 +142,16 @@ int next = counter.Invoke<int>("Next");     // 103
 
 `Get<T>` / `Set<T>` 首次访问时按成员与参数类型创建强类型委托并缓存：属性直接绑定原生 getter / setter 方法，字段（无可绑定的方法）用表达式树编译读写，类型转换场景回退到表达式委托。后续调用不再做反射查找，只付一次普通委托调用成本。
 
+静态公开字段与属性用 `CompiledScript` 的 `GetStatic` / `SetStatic`（见 `ScriptMemberHelper.cs`），按「类型名 + 成员名」定位，同样只有 `public` 静态成员可访问：
+
+```csharp
+int version = script.GetStatic<int>("Config", "Version");
+script.SetStatic("Config", "Version", 2);
+script.SetStatic<int>("Config.Version", 3);        // 点分隔全名写法
+```
+
+缓存与实例成员同构：先在 `CompiledScript` 上查「类型名 + 成员名 + 方向」唯一层，再查含泛型形状的形状层，未命中才查按声明类型分桶的类型级缓存，最后才反射查找并构建 `Func<T>` / `Action<T>` 委托。静态成员没有实例参数，不需要值类型闭包回退，读写委托可跨对象共享；缓存随 `CompiledScript.Dispose` 清空。
+
 实例方法同样可绑定为泛型委托代理，委托会绑定到该 `ScriptObject` 持有的实例，重复创建会命中缓存：
 
 ```csharp
@@ -255,7 +265,7 @@ CLI 按点分隔全名调用静态方法，类名必须显式写出。
 | --- | --- |
 | `ScriptEngine` | 加载脚本与管理程序集生命周期，实现 `IDisposable`；`GetHostVariable` / `SetHostVariable` 读写主程序变量 |
 | `ScriptEngineOptions` | 配置搜索路径、附加程序集、`MetadataReference` 与初始 `HostVariables` |
-| `CompiledScript` | 脚本句柄，提供显式静态方法 `Invoke` / `InvokeAsync`、`CreateMethod`、`CreateObject` 及成员读写 |
+| `CompiledScript` | 脚本句柄，提供显式静态方法 `Invoke` / `InvokeAsync`、`CreateMethod`、`CreateObject`，以及实例成员 `GetMember` / `SetMember` 与静态成员 `GetStatic` / `SetStatic` 读写 |
 | `ScriptMethod` | 静态方法代理，由 `CreateMethod` 创建，`Invoke(参数)` 调用（反射路径） |
 | `ScriptActionMethod<T…>` / `ScriptFuncMethod<T…,TResult>` | 泛型委托代理，由 `CreateActionMethod` / `CreateFuncMethod` 创建，强类型 `Invoke(参数)` |
 | `ScriptAsyncActionMethod<T…>` / `ScriptAsyncFuncMethod<T…,TResult>` | 异步泛型委托代理，由 `CreateAsyncActionMethod` / `CreateAsyncFuncMethod` 创建，`InvokeAsync(参数)` |

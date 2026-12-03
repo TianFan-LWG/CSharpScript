@@ -40,6 +40,18 @@ public sealed class CompiledScript : IDisposable
     /// </summary>
     internal ConcurrentDictionary<StaticMethodKey, object> StaticUniqueProxies { get; } = new();
 
+    /// <summary>
+    /// 静态成员（公开字段/属性）强类型存取缓存，键为"类型名.成员名:方向:泛型形状"，
+    /// 由 <see cref="ScriptMemberHelper"/> 维护，随 Dispose 清空，避免委托把 collectible 程序集钉在内存里。
+    /// </summary>
+    internal ConcurrentDictionary<string, object> StaticMembers { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// 静态成员存取的唯一名前置缓存：键为 (类型名, 成员名, 方向)。
+    /// 命中路径不需要拼接含泛型形状的完整键，也不触碰 <see cref="StaticMembers"/>。
+    /// </summary>
+    internal ConcurrentDictionary<StaticMemberKey, object> StaticUniqueMembers { get; } = new();
+
     public object? Invoke(string typeName, string methodName, params object?[]? args)
     {
         var method = FindStaticMethod(typeName, methodName, args?.Length, GetArgumentTypes(args)).Method;
@@ -155,6 +167,8 @@ public sealed class CompiledScript : IDisposable
         _disposed = true;
         StaticProxies.Clear();
         StaticUniqueProxies.Clear();
+        StaticMembers.Clear();
+        StaticUniqueMembers.Clear();
         _methodCache.Clear();
         _uniqueMethods.Clear();
         _assembly.Dispose();
@@ -205,7 +219,7 @@ public sealed class CompiledScript : IDisposable
         return (qualifiedName[..separator], qualifiedName[(separator + 1)..]);
     }
 
-    private Type ResolveType(string typeName)
+    internal Type ResolveType(string typeName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(typeName);
         return _assembly.Assembly.GetType(typeName)
@@ -321,10 +335,19 @@ public sealed class CompiledScript : IDisposable
     private static Type[]? GetArgumentTypes(object?[]? args) =>
         args?.Select(argument => argument?.GetType() ?? typeof(object)).ToArray();
 
-    internal static MemberInfo FindMember(Type type, string name, bool writable)
+    internal static MemberInfo FindMember(Type type, string name, bool writable) =>
+        FindMember(type, name, writable, BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy);
+
+    /// <summary>
+    /// 查找公开静态成员（字段或属性）。静态成员在类型上只有一份，不涉及实例参数，
+    /// 因此由 <see cref="ScriptMemberHelper"/> 复用同一套只读/无 setter 校验。
+    /// </summary>
+    internal static MemberInfo FindStaticMember(Type type, string name, bool writable) =>
+        FindMember(type, name, writable, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+
+    internal static MemberInfo FindMember(Type type, string name, bool writable, BindingFlags flags)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy;
         var member = type.GetMember(name, MemberTypes.Field | MemberTypes.Property, flags).FirstOrDefault()
             ?? throw new ScriptInvocationException($"类型 {type.FullName} 中未找到成员 {name}");
 
