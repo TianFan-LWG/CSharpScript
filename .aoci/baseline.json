@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-02T02:58:37Z",
-  "updated_at": "2026-12-03T11:44:37Z",
+  "updated_at": "2026-12-03T11:57:07Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -29,15 +29,15 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "ff21cd589f52d72b0e14af93426f422ad53a7110ffaee2219e9f35845c188c5c",
-      "size": 16103,
-      "normalized_sha256": "ff21cd589f52d72b0e14af93426f422ad53a7110ffaee2219e9f35845c188c5c"
+      "sha256": "7104ed16e8fbeabd9cc7ae378bba4fabbac31c423f5b94caeb9fca3c846ca92e",
+      "size": 16314,
+      "normalized_sha256": "7104ed16e8fbeabd9cc7ae378bba4fabbac31c423f5b94caeb9fca3c846ca92e"
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "ad286dfc2ce3c6b9c3a9e86da0767b2c2c29409ae7680e4a5ded2878e4d9d4a2",
-      "size": 25241,
-      "normalized_sha256": "ad286dfc2ce3c6b9c3a9e86da0767b2c2c29409ae7680e4a5ded2878e4d9d4a2"
+      "sha256": "7c313d622f995e781b0f4c274f089d1f78ee7d34ed8520acf7392b289ff1409c",
+      "size": 25559,
+      "normalized_sha256": "7c313d622f995e781b0f4c274f089d1f78ee7d34ed8520acf7392b289ff1409c"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -59,9 +59,9 @@
     },
     "docs/设计文档.md": {
       "role": "index",
-      "sha256": "7c8802c61469e8c042a7512e831c4707e85f926a6810b28dbd6ad523ee98cac3",
-      "size": 14159,
-      "normalized_sha256": "84c1d22fb8a4211527162dfc454aee971de1ed754983f099082d5bb64a1dc49f"
+      "sha256": "2e8a151dda95f4afbec22398385c1b1c3f6d603cda8340279731f6a9920cf3b6",
+      "size": 14655,
+      "normalized_sha256": "53ebcec685c9f720aabfa038d6785daf7e54f95c5bfea72be5c3155465018abb"
     },
     "global.json": {
       "role": "index",
@@ -131,9 +131,9 @@
     },
     "src/CSharpScript.Cli/InteractiveSession.cs": {
       "role": "index",
-      "sha256": "4434834b224e247bfc5d9582051a965844a7be1466f3f100103c534019266235",
-      "size": 18717,
-      "normalized_sha256": "4434834b224e247bfc5d9582051a965844a7be1466f3f100103c534019266235"
+      "sha256": "5d9bf35ad68dd76f5285fbcece6a02398492a7b4936558bde71c9acdbb6c43ca",
+      "size": 17542,
+      "normalized_sha256": "5d9bf35ad68dd76f5285fbcece6a02398492a7b4936558bde71c9acdbb6c43ca"
     },
     "src/CSharpScript.Cli/Program.cs": {
       "role": "index",
@@ -377,15 +377,15 @@
     },
     "tests/CSharpScript.Tests/Cli/CliRunnerTests.cs": {
       "role": "observe",
-      "sha256": "e93986552c95de65cef7a6fe30592efa25cca9e4aa132f3ca075bfb3dc4b1e2a",
-      "size": 5249,
-      "normalized_sha256": "e93986552c95de65cef7a6fe30592efa25cca9e4aa132f3ca075bfb3dc4b1e2a"
+      "sha256": "6454fcad341e64ce7f7188488b633ca456dee0246362efb34306308ceea87c12",
+      "size": 5250,
+      "normalized_sha256": "6454fcad341e64ce7f7188488b633ca456dee0246362efb34306308ceea87c12"
     },
     "tests/CSharpScript.Tests/Cli/InteractiveSessionTests.cs": {
       "role": "observe",
-      "sha256": "9d4ac193ac8fd7c4237e6969af2045f0a666e5f7a9588e70464e586b1aee6935",
-      "size": 9643,
-      "normalized_sha256": "9d4ac193ac8fd7c4237e6969af2045f0a666e5f7a9588e70464e586b1aee6935"
+      "sha256": "f1b75c8381505a618a1254cf4dbb8356019727a90bdbf30658d1e64725e18814",
+      "size": 11942,
+      "normalized_sha256": "f1b75c8381505a618a1254cf4dbb8356019727a90bdbf30658d1e64725e18814"
     },
     "tests/CSharpScript.Tests/Compilation/ScriptCompilerTests.cs": {
       "role": "observe",
