@@ -199,6 +199,45 @@ public class GenericProxyTests
     }
 
     [Fact]
+    public void ScriptObject_OverloadedNameKeepsProxyPerShape()
+    {
+        const string source = "public class Ops { public string Run(int x) => \"int\"; public string Run(string a, string b) => \"str\"; }";
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("inst-overload-shape.scs", source);
+        var ops = script.CreateObject("Ops");
+
+        var single = ops.CreateFuncMethod<int, string>("Run");
+        var pair = ops.CreateFuncMethod<string, string, string>("Run");
+
+        Assert.NotSame((object)single, (object)pair);
+        Assert.Equal("int", single.Invoke(1));
+        Assert.Equal("str", pair.Invoke("a", "b"));
+        Assert.Same(single, ops.CreateFuncMethod<int, string>("Run"));
+        Assert.Same(pair, ops.CreateFuncMethod<string, string, string>("Run"));
+    }
+
+    [Fact]
+    public void StaticAndInstanceUniqueNameCacheShareTheSameProxy()
+    {
+        const string source = """
+            public static class MathOps { public static int Add(int a, int b) => a + b; }
+            public class Counter { public int Add(int a, int b) => a + b; }
+            """;
+        using var engine = new ScriptEngine();
+        using var script = engine.LoadSource("unique-cache.scs", source);
+
+        Assert.Equal(3, script.InvokeFunc<int, int, int>("MathOps", "Add", 1, 2));
+        Assert.Same(
+            script.CreateFuncMethod<int, int, int>("MathOps", "Add"),
+            script.CreateFuncMethod<int, int, int>("MathOps", "Add"));
+
+        var counter = script.CreateObject("Counter");
+        var first = counter.CreateFuncMethod<int, int, int>("Add");
+        Assert.Equal(7, counter.InvokeFunc<int, int, int>("Add", 3, 4));
+        Assert.Same(first, counter.CreateFuncMethod<int, int, int>("Add"));
+    }
+
+    [Fact]
     public void DelegateProxy_ThrowsAfterDispose()
     {
         var engine = new ScriptEngine();

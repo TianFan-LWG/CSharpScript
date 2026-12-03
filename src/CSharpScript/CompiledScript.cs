@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using CSharpScript.Compilation;
 using CSharpScript.Exceptions;
@@ -9,7 +10,8 @@ namespace CSharpScript;
 public sealed class CompiledScript : IDisposable
 {
     private readonly LoadedScriptAssembly _assembly;
-    private readonly ConcurrentDictionary<string, MethodInfo> _methodCache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (int OverloadCount, MethodInfo Method)> _methodCache = new(StringComparer.Ordinal);
+    private readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, MethodInfo>> _uniqueMethods = new();
     private bool _disposed;
 
     internal CompiledScript(LoadedScriptAssembly assembly)
@@ -32,9 +34,15 @@ public sealed class CompiledScript : IDisposable
     /// </summary>
     internal ConcurrentDictionary<string, object> StaticProxies { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// 静态方法代理的唯一方法名前置缓存：键为 (类型名, 方法名, 家族)，只有确认该方法名在类型中唯一时才写入。
+    /// 命中路径不需要拼接含泛型形状的完整缓存键，也不触碰 <see cref="StaticProxies"/>。
+    /// </summary>
+    internal ConcurrentDictionary<StaticMethodKey, object> StaticUniqueProxies { get; } = new();
+
     public object? Invoke(string typeName, string methodName, params object?[]? args)
     {
-        var method = FindStaticMethod(typeName, methodName, args?.Length, GetArgumentTypes(args));
+        var method = FindStaticMethod(typeName, methodName, args?.Length, GetArgumentTypes(args)).Method;
         return InvokeCore(method, null, args);
     }
 
@@ -59,7 +67,7 @@ public sealed class CompiledScript : IDisposable
     public object? Invoke(object instance, string methodName, params object?[]? args)
     {
         ArgumentNullException.ThrowIfNull(instance);
-        var method = FindInstanceMethod(instance, methodName, args?.Length, GetArgumentTypes(args));
+        var method = FindInstanceMethod(instance, methodName, args?.Length, GetArgumentTypes(args)).Method;
         return InvokeCore(method, instance, args);
     }
 
@@ -71,7 +79,7 @@ public sealed class CompiledScript : IDisposable
 
     public ScriptMethod CreateMethod(string typeName, string methodName, int? parameterCount = null)
     {
-        var method = FindStaticMethod(typeName, methodName, parameterCount);
+        var method = FindStaticMethod(typeName, methodName, parameterCount).Method;
         return new ScriptMethod(this, method);
     }
 
@@ -83,7 +91,7 @@ public sealed class CompiledScript : IDisposable
 
     public ScriptMethod CreateMethod(string typeName, string methodName, Type[] parameterTypes)
     {
-        var method = FindStaticMethod(typeName, methodName, parameterTypes.Length, parameterTypes);
+        var method = FindStaticMethod(typeName, methodName, parameterTypes.Length, parameterTypes).Method;
         return new ScriptMethod(this, method);
     }
 
@@ -146,7 +154,9 @@ public sealed class CompiledScript : IDisposable
 
         _disposed = true;
         StaticProxies.Clear();
+        StaticUniqueProxies.Clear();
         _methodCache.Clear();
+        _uniqueMethods.Clear();
         _assembly.Dispose();
     }
 
@@ -202,15 +212,19 @@ public sealed class CompiledScript : IDisposable
             ?? throw new ScriptInvocationException($"脚本中未找到类型 {typeName}");
     }
 
-    internal MethodInfo FindStaticMethod(string typeName, string methodName, int? parameterCount, Type[]? argumentTypes = null) =>
+    internal (int OverloadCount, MethodInfo Method) FindStaticMethod(string typeName, string methodName, int? parameterCount, Type[]? argumentTypes = null) =>
         FindMethod(ResolveType(typeName), methodName, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy,
             parameterCount, argumentTypes, $"static:{typeName}.{methodName}");
 
-    internal MethodInfo FindInstanceMethod(object instance, string methodName, int? parameterCount, Type[]? argumentTypes = null) =>
+    internal (int OverloadCount, MethodInfo Method) FindInstanceMethod(object instance, string methodName, int? parameterCount, Type[]? argumentTypes = null) =>
         FindMethod(instance.GetType(), methodName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.FlattenHierarchy,
             parameterCount, argumentTypes, $"instance:{instance.GetType().FullName}.{methodName}");
 
-    private MethodInfo FindMethod(
+    /// <summary>
+    /// 按名称、参数个数与实参类型查找方法。返回的 OverloadCount 是该类型中同名方法的数量
+    /// （未按参数过滤），为 1 表示方法名本身即可唯一确定方法，调用方可据此写入唯一方法名缓存。
+    /// </summary>
+    private (int OverloadCount, MethodInfo Method) FindMethod(
         Type type,
         string methodName,
         BindingFlags flags,
@@ -230,24 +244,37 @@ public sealed class CompiledScript : IDisposable
             return cached;
         }
 
-        var matches = type.GetMethods(flags)
+        // 参数列表只取一次：后续按参数个数过滤、按实参类型匹配与重载签名报错都复用同一份
+        var candidates = type.GetMethods(flags)
             .Where(method => method.Name == methodName &&
                              !method.IsGenericMethodDefinition &&
-                             method.DeclaringType != typeof(object) &&
-                             (parameterCount is null || method.GetParameters().Length == parameterCount))
+                             method.DeclaringType != typeof(object))
+            .Select(method => (Method: method, Parameters: method.GetParameters()))
             .ToArray();
 
-        if (matches.Length == 0)
+        if (candidates.Length == 0)
         {
             throw new ScriptInvocationException(
                 $"类型 {type.FullName} 中未找到公开方法 {methodName}" +
                 (parameterCount is null ? string.Empty : $"（{parameterCount} 个参数）"));
         }
 
+        var overloadCount = candidates.Length;
+
+        var matches = parameterCount is null
+            ? candidates
+            : candidates.Where(candidate => candidate.Parameters.Length == parameterCount).ToArray();
+
+        if (matches.Length == 0)
+        {
+            throw new ScriptInvocationException(
+                $"类型 {type.FullName} 中未找到公开方法 {methodName}（{parameterCount} 个参数）");
+        }
+
         if (matches.Length > 1 && argumentTypes is not null)
         {
             var filtered = matches
-                .Where(method => method.GetParameters()
+                .Where(candidate => candidate.Parameters
                     .Zip(argumentTypes)
                     .All(pair => pair.First.ParameterType.IsAssignableFrom(pair.Second)))
                 .ToArray();
@@ -259,13 +286,36 @@ public sealed class CompiledScript : IDisposable
 
         if (matches.Length > 1)
         {
-            var signatures = string.Join(", ", matches.Select(method =>
-                $"{methodName}({string.Join(", ", method.GetParameters().Select(x => x.ParameterType.Name))})"));
+            var signatures = string.Join(", ", matches.Select(candidate =>
+                $"{methodName}({string.Join(", ", candidate.Parameters.Select(parameter => parameter.ParameterType.Name))})"));
             throw new ScriptInvocationException($"方法 {type.FullName}.{methodName} 存在多个重载，无法区分: {signatures}");
         }
 
-        _methodCache[key] = matches[0];
-        return matches[0];
+        var result = (overloadCount, matches[0].Method);
+        _methodCache[key] = result;
+        return result;
+    }
+
+    /// <summary>
+    /// 已知该方法名在该类型中唯一时返回对应的 MethodInfo，调用方可跳过 FindMethod 的反射扫描。
+    /// 只记录重载数量为 1 的方法，落在 ConditionalWeakTable 中随 collectible 程序集一起回收。
+    /// </summary>
+    internal bool TryGetUniqueMethod(Type type, string methodName, out MethodInfo method)
+    {
+        if (_uniqueMethods.TryGetValue(type, out var bucket) && bucket.TryGetValue(methodName, out var found))
+        {
+            method = found;
+            return true;
+        }
+
+        method = null!;
+        return false;
+    }
+
+    internal void AddUniqueMethod(Type type, string methodName, MethodInfo method)
+    {
+        var bucket = _uniqueMethods.GetValue(type, static _ => new ConcurrentDictionary<string, MethodInfo>(StringComparer.Ordinal));
+        bucket[methodName] = method;
     }
 
     private static Type[]? GetArgumentTypes(object?[]? args) =>
