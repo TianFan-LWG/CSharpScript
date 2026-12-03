@@ -6,15 +6,52 @@ namespace CSharpScript.Tests.Cli;
 public class CliRunnerTests
 {
     [Fact]
-    public void Parse_ConvertsArgumentsAndRejectsMissingOnes()
+    public void Parse_SeparatesExecuteInteractiveAndHelp()
     {
-        Assert.True(CliArgumentsParser.TryParse(["main.scs", "Add", "2", "true", "hello"], out var command, out _));
-        Assert.Equal("main.scs", command.ScriptPath);
-        Assert.Equal("Add", command.FunctionName);
-        Assert.Equal([2, true, "hello"], command.Arguments);
+        var execute = CliArgumentsParser.Parse(["main.scs", "Add", "2", "true", "hello"]);
+        Assert.Equal(CliMode.Execute, execute.Mode);
+        Assert.Equal("main.scs", execute.Command!.ScriptPath);
+        Assert.Equal("Add", execute.Command.FunctionName);
+        Assert.Equal([2, true, "hello"], execute.Command.Arguments);
 
-        Assert.False(CliArgumentsParser.TryParse(["main.scs"], out _, out var error));
-        Assert.Contains("缺少参数", error);
+        var interactive = CliArgumentsParser.Parse([]);
+        Assert.Equal(CliMode.Interactive, interactive.Mode);
+        Assert.Null(interactive.ScriptPath);
+
+        var withScript = CliArgumentsParser.Parse(["main.scs"]);
+        Assert.Equal(CliMode.Interactive, withScript.Mode);
+        Assert.Equal("main.scs", withScript.ScriptPath);
+
+        Assert.Equal(CliMode.Help, CliArgumentsParser.Parse(["--help"]).Mode);
+        Assert.Equal(CliMode.Help, CliArgumentsParser.Parse(["-h"]).Mode);
+    }
+
+    [Fact]
+    public async Task Run_WithScriptOnly_EntersInteractiveMode()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        using var input = new StringReader("main.Invoke BasicSample.Add 1 2\nexit\n");
+        var script = Path.Combine(RepoPaths.Root, "samples/basic/main.scs");
+
+        var code = await CliRunner.RunAsync([script], output, error, input);
+
+        Assert.Equal(0, code);
+        Assert.Contains("=> 4", output.ToString());
+        Assert.Empty(error.ToString());
+    }
+
+    [Fact]
+    public async Task Run_WithNoArguments_EntersInteractiveMode()
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        using var input = new StringReader("help\nexit\n");
+
+        var code = await CliRunner.RunAsync([], output, error, input);
+
+        Assert.Equal(0, code);
+        Assert.Contains("交互模式命令", output.ToString());
     }
 
     [Fact]

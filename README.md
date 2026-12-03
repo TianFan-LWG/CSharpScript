@@ -16,7 +16,7 @@
 
 ```text
 src/CSharpScript/         核心库：预处理、导入解析、编译、宿主 API
-src/CSharpScript.Cli/     命令行加载器
+src/CSharpScript.Cli/     命令行：一次性调用与交互模式
 tests/CSharpScript.Tests/ xUnit 单元测试与集成测试
 samples/                  示例脚本
 docs/设计文档.md           设计方案
@@ -255,9 +255,47 @@ dotnet run --project src/CSharpScript.Cli -- samples/host-variables/main.scs Hos
 
 ```text
 CSharpScript.Cli <脚本.scs> <类名.方法名> [参数...]
+CSharpScript.Cli <脚本.scs>      # 加载后进入交互模式
+CSharpScript.Cli                 # 直接进入交互模式
 ```
 
 CLI 按点分隔全名调用静态方法，类名必须显式写出。
+
+### 交互模式
+
+不带参数、或只给脚本路径时进入 REPL。交互模式把加载的脚本、脚本对象、静态方法句柄放进临时变量表，之后按 `变量.成员 参数...` 调用：
+
+```text
+> load samples/instance/main.scs inst
+已加载 samples/instance/main.scs → inst
+> obj inst Counter 10
+已创建对象 Counter → counter
+> counter.Add 5
+=> 15
+> func inst InstanceSample.Run
+已创建方法 InstanceSample.Run → run
+> run.Invoke
+=> 15
+> vars
+inst : Script(CSharpScript.User.…)
+counter : Object(Counter)
+run : Method(InstanceSample.Run)
+$result : Int32
+> exit
+```
+
+| 命令 | 说明 |
+| --- | --- |
+| `load <脚本路径> [变量名]` | 加载脚本，默认变量名取文件名 |
+| `obj <脚本变量> <类型名> [参数...]` | 创建脚本类型实例，默认变量名取类型名 |
+| `func <脚本变量> <类名.方法名> [参数个数]` | 创建静态方法句柄，默认变量名取方法名 |
+| `--as <变量名>` | 追加在 `obj` / `func` 后，显式指定变量名 |
+| `vars` / `rm <变量名>` | 列出 / 移除临时变量 |
+| `help` / `exit` | 显示帮助 / 退出 |
+
+调用行按 `CompiledScript` → `ScriptMethod` → `ScriptObject` 的顺序分派：脚本可用 `main.Invoke BasicSample.Add 2 3` 或省略 `Invoke` 写 `main.BasicSample.Add 2 3`；方法句柄用 `run.Invoke`；对象用 `counter.Add 5` 或 `counter.Invoke Add 5`。参数按字面量解析，写 `$变量名` 时传入该变量保存的对象。
+
+每次调用成功后返回值写入内置变量 `$result`，失败时异常写入 `$error`，两者互斥：成功会清掉 `$error`，失败会清掉 `$result`。所以可以直接 `counter.Add $result` 把上一次结果当参数传下去。
 
 ## 主要 API
 
@@ -284,7 +322,7 @@ dotnet build CSharpScript.slnx -c Release
 dotnet test CSharpScript.slnx -c Release
 ```
 
-项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，88 个测试全部通过。
+项目使用 `global.json` 固定 SDK 10.0.201，目标框架为 `net10.0`。当前 Release 构建 0 警告 0 错误，135 个测试全部通过。
 
 ## 限制
 
