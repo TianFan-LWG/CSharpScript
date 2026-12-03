@@ -5,12 +5,12 @@
 .gitignore[FG4T]: F:忽略构建产物与本地 IDE 文件 | R:- | A:忽略 bin、obj、artifacts、BenchmarkDotNet.Artifacts、TestResults、.vs、.idea 以及 user/suo/log 与 .DS_Store | S:-
 AGENTS.md[FS6S]: F:向 Agent 说明 AOCI 仓库认知层的使用约定 | R:- | A:说明索引读写工具、上下文压缩恢复要求、维护调用时机与任务收尾规则；正文由 aoci init 生成并置于 aoci 标记区块内 | S:-
 CSharpScript.slnx[FV5T]: F:定义解决方案中的项目分组 | R:code:src/CSharpScript/CSharpScript.csproj,code:src/CSharpScript.Cli/CSharpScript.Cli.csproj | A:用 /src/ 与 /tests/ 两个文件夹组织核心库、CLI、单元测试与基准测试项目 | S:-
-README.md[SG7M]: F:项目对外说明与宿主使用入口 | R:code:docs/设计文档.md | A:列出特性、C# 原生访问修饰符语义、目录结构、import 与调用示例、ScriptObject 成员读写缓存、静态成员 GetStatic/SetStatic 与 CompiledScript 级两层缓存、泛型代理与 InvokeAction/InvokeFunc 便捷入口、主要 API、命令行一次性调用与交互模式（load/obj/func/vars/rm、$result/$error、调用分派顺序）、限制与构建测试命令 | S:命令行与交互示例的输出值依赖 samples 实现（BasicSample.Add 是 2a+b 而非 a+b），改示例脚本会连带使文档与 CLI 测试期望失效
+README.md[SG7M]: F:项目对外说明与宿主使用入口 | R:code:docs/设计文档.md | A:列出特性、C# 原生访问修饰符语义、目录结构、import 与调用示例、ScriptObject 成员读写缓存、静态成员 GetStatic/SetStatic 与 CompiledScript 级两层缓存、泛型代理与 InvokeAction/InvokeFunc 便捷入口、主要 API、命令行一次性调用与交互模式（load/obj/func/mov/vars/rm、$result/$error、调用分派顺序、实参只能数字或布尔或双引号字符串的规则）、限制与构建测试命令 | S:交互示例的输出值依赖 samples 实现（BasicSample.Add 是 2a+b 而非 a+b），改示例脚本会连带使文档与 CLI 测试期望失效
 global.json[FV6T]: F:固定项目使用的 .NET SDK 版本 | R:- | A:指定 SDK 10.0.201，rollForward 为 latestPatch | S:构建与测试依赖该 SDK 版本，环境缺少时会阻止工具链还原
 需求文档.md[SB5T]: F:项目需求基线，列出脚本语言的设计目标 | R:code:docs/设计文档.md | A:描述现有脚本语言与 C# 交互的类型转换、内存管理和虚拟机痛点；列出基于 net10、复用 C# 语法与类型系统、import 关键字与宿主 API 等目标 | S:-
 
 ===/<repository>/docs/===
-设计文档.md[SG7M]: F:记录脚本语言的设计方案与实现取舍 | R:code:需求文档.md | A:说明 Roslyn 源码级编译、import、C# 原生访问修饰符语义、宿主 API（含静态成员 GetStatic/SetStatic）、泛型委托代理动机与对象级加类型级两层缓存、CLI 交互模式的分派顺序与内置变量、阶段划分与验证标准 | S:交互模式的分派顺序与 $result/$error 语义必须与 README 和 InteractiveSession 实现保持一致
+设计文档.md[SG7M]: F:记录脚本语言的设计方案与实现取舍 | R:code:需求文档.md | A:说明 Roslyn 源码级编译、import、C# 原生访问修饰符语义、宿主 API（含静态成员 GetStatic/SetStatic）、泛型委托代理动机与对象级加类型级两层缓存、CLI 交互模式的分派顺序、mov 浅赋值与内置变量、名称位置与值位置分开的实参规则、阶段划分与验证标准 | S:交互模式的分派顺序、$result/$error 与实参字面量规则必须与 README 和 InteractiveSession 实现保持一致
 基准测试报告.md[SG5S]: F:方法调用链路的基准测试报告与数据结论 | R:code:ScriptFuncHelper.cs,code:ScriptObject.cs,code:ScriptObjectFuncHelper.cs,code:MemberAccessor.cs,code:CacheKeys.cs,code:设计文档.md | A:静态组与实例组各自内部对比原生调用、反射、每次重建委托、缓存代理直调与便捷入口命中；给出代理直调静态 1.56ns、实例 4.25ns、便捷入口 12.74ns 与 12.05ns 且均零分配的实测数据，反射基线 320.40ns/672B 与 185.55ns/544B；用 CreateObject_Only 作差值基线得出新对象首次调用约 111ns/96B，不再触碰反射 | S:数据为 SimpleJob 预热 3 迭代 5 的小样本，绝对数值有波动；仅覆盖两 int 参数形态
 
 ===/<repository>/samples/basic/===
@@ -28,12 +28,12 @@ main.scs[ED4T]: F:演示脚本类实例与成员读写 | R:- | A:public class Co
 
 ===/<repository>/src/CSharpScript.Cli/===
 CSharpScript.Cli.csproj[FV5T]: F:CLI 可执行项目配置 | R:code:src/CSharpScript/CSharpScript.csproj | A:net10.0 控制台应用，启用隐式 using 与可空引用，并引用核心库 | S:-
-CliArgumentsParser.cs[EG5T]: F:解析 CLI 参数并判定运行模式 | R:code:src/CSharpScript.Cli/CliRunner.cs,code:src/CSharpScript.Cli/InteractiveSession.cs | A:Parse 返回 CliMode 与可选 CliCommand：无参数为交互、单参数为交互并预加载脚本、--help 与 -h 为帮助、两参数以上为一次性调用；ConvertArgument 公开供交互模式复用，按 int、long、double、bool、string 顺序尝试转换 | S:单参数不再是缺少函数名，改动会同时影响 CLI 退出码与交互入口
+CliArgumentsParser.cs[EG5T]: F:解析 CLI 参数并判定运行模式 | R:code:src/CSharpScript.Cli/CliRunner.cs,code:src/CSharpScript.Cli/InteractiveSession.cs | A:Parse 返回 CliMode 与可选 CliCommand：无参数为交互、单参数为交互并预加载脚本、--help 与 -h 为帮助、两参数以上为一次性调用；ConvertArgument 基于 TryConvertLiteral，后者只识别 int、long、double、bool 并在失败时返回原字符串，供交互模式区分字面量与临时变量名 | S:单参数不再是缺少函数名，改动会同时影响 CLI 退出码与交互入口
 CliRunner.cs[EG6T]: F:按运行模式执行 CLI 命令并输出结果 | R:code:src/CSharpScript.Cli/CliArgumentsParser.cs,code:src/CSharpScript.Cli/InteractiveSession.cs,code:src/CSharpScript/ScriptEngine.cs | A:按 CliMode 分派：帮助写用法返回 0，交互模式创建 InteractiveSession 并可先加载脚本，执行模式加载脚本、按点分隔全名调用静态方法；遇 Task 先等待再取 Result；结果写 stdout，错误写 stderr | S:一次性模式仅捕获三类脚本异常并返回 1，交互模式单条命令错误只提示不退出；input 为空时回退到 Console.In
 Program.cs[EG4T]: F:CLI 进程入口 | R:code:src/CSharpScript.Cli/CliRunner.cs | A:把命令行参数交给 CliRunner.RunAsync，并将其返回值作为退出码 | S:-
 CliUsageException.cs[ER4T]: F:交互模式下的可恢复用法错误 | R:code:src/CSharpScript.Cli/InteractiveSession.cs | A:继承 Exception，携带中文说明，由命令参数个数不对、变量不存在、变量类型不符等抛出 | S:只用于交互模式可报告后继续的错误，捕获后写 stderr 并继续循环，不终止会话
-CommandLineTokenizer.cs[KU4T]: F:把一行交互输入切成参数 | R:code:src/CSharpScript.Cli/InteractiveSession.cs | A:逐字符扫描，单双引号内的空白不切分，连续空白折叠，引号不进入 token，未闭合引号按已读内容收尾 | S:引号字符本身无法作为参数内容传入
-InteractiveSession.cs[AU7L]: F:CLI 交互模式的命令循环与临时变量表 | R:code:src/CSharpScript.Cli/CliArgumentsParser.cs,code:src/CSharpScript.Cli/CommandLineTokenizer.cs,code:src/CSharpScript.Cli/CliUsageException.cs,code:src/CSharpScript/ScriptEngine.cs,code:src/CSharpScript/CompiledScript.cs | A:RunAsync 逐行读入，空行跳过、EOF 或 exit/quit 结束；load/obj/func 分别写入脚本、对象与方法句柄，vars/rm 查看与移除；调用行按第一个点拆出变量与成员，按 CompiledScript→ScriptMethod→ScriptObject 分派，Invoke 后第一个参数是目标方法名，对象与脚本也可省略 Invoke；参数走 ConvertArgument，$名 引用变量；成功写 $result 并清 $error，失败写 $error 并清 $result；默认变量名取文件名或类型名并自动去重，Dispose 释放全部脚本与引擎 | S:变量名须为标识符且不能与命令关键字同名，$result/$error 为保留键不走命名校验；switch 各分支的局部变量共用作用域，必须用不同名字；初始脚本加载失败返回 1 且不进入循环
+CommandLineTokenizer.cs[KU4T]: F:把一行交互输入切成带引号标记的参数 | R:code:src/CSharpScript.Cli/InteractiveSession.cs | A:逐字符扫描，单双引号内的空白不切分，连续空白折叠，引号不进入 token，未闭合引号按已读内容收尾；每个 CommandToken 记下 Quote 类型与 IsStringLiteral，只有整个 token 以双引号开头才算字符串字面量 | S:引号字符本身无法作为参数内容传入；单引号只用于分词分组，不算字符串字面量
+InteractiveSession.cs[AU7L]: F:CLI 交互模式的命令循环与临时变量表 | R:code:src/CSharpScript.Cli/CliArgumentsParser.cs,code:src/CSharpScript.Cli/CommandLineTokenizer.cs,code:src/CSharpScript.Cli/CliUsageException.cs,code:src/CSharpScript/ScriptEngine.cs,code:src/CSharpScript/CompiledScript.cs | A:RunAsync 逐行读入，空行跳过、EOF 或 exit/quit 结束；load/obj/func 写入脚本、对象与方法句柄，mov 在变量间浅赋值（对象变量赋值后两名指向同一实例），vars/rm 查看与移除；调用行按第一个点拆出变量与成员，按 CompiledScript→ScriptMethod→ScriptObject 分派，Invoke 后第一个参数是目标方法名，对象与脚本也可省略 Invoke；名称位置直取原文，值位置只把数字、true/false、双引号字符串当字面量，其余按变量名解析；成功写 $result 并清 $error，失败反之；默认变量名自动去重，Dispose 释放全部脚本与引擎 | S:变量名须为标识符且不能与命令同名，$result/$error 为保留键；实参写裸词会被当变量而报错，单引号不算字符串字面量；初始脚本加载失败返回 1 且不进循环
 
 ===/<repository>/src/CSharpScript/===
 CSharpScript.csproj[FV5T]: F:核心脚本库项目配置 | R:- | A:net10.0，启用隐式 using 与可空引用，引用 Microsoft.CodeAnalysis.CSharp 5.0.0 | S:-
