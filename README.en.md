@@ -115,7 +115,7 @@ var load = script.CreateAsyncFuncMethod<string, int>("Loader.LoadAsync");
 int value = await load.InvokeAsync("key");
 ```
 
-Each proxy family supports 0 to 5 parameters and offers both "class name + method name" and "dot-separated full name" overloads. Overloads are distinguished by the generic arguments, never guessed:
+Each proxy family supports 0 to 10 parameters and offers both "class name + method name" and "dot-separated full name" overloads. Overloads are distinguished by the generic arguments, never guessed:
 
 ```csharp
 var byInt = script.CreateFuncMethod<int, string>("Ops.Run");     // Run(int)
@@ -165,7 +165,7 @@ int added = add.Invoke(5);
 
 The proxy cache has object-level and type-level tiers, two layers each. The object level caches proxies bound to this object keyed by "method name + family" and by "method name + family + all generic argument types"; the type level caches open delegate wrappers that are not bound to an instance, first matched by "method name + family" and otherwise by generic shape. So for non-overloaded method names, even the first call on a **new object** of the same type performs no reflective lookup — only a dictionary lookup. The second shape-keyed layer is used only when the method name is overloaded.
 
-`ScriptObject` also provides convenience calls mirroring the `Create*` family, covering 0 to 5 parameters. Generic parameters are always ordered "parameter types…, return type", with the return type last:
+`ScriptObject` also provides convenience calls mirroring the `Create*` family, covering 0 to 10 parameters. Generic parameters are always ordered "parameter types…, return type", with the return type last:
 
 ```csharp
 int added = counter.InvokeFunc<int, int>("Add", 5);          // int Add(int)

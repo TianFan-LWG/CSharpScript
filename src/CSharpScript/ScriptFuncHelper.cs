@@ -200,6 +200,161 @@ public static class ScriptFuncHelper
         }
 
 
+        public ScriptActionMethod<T1, T2, T3, T4, T5, T6> CreateAction<T1, T2, T3, T4, T5, T6>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.Action);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptActionMethod<T1, T2, T3, T4, T5, T6> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("action", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptActionMethod<T1, T2, T3, T4, T5, T6>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 6, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6)]);
+            var created = new ScriptActionMethod<T1, T2, T3, T4, T5, T6>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptActionMethod<T1, T2, T3, T4, T5, T6> CreateAction<T1, T2, T3, T4, T5, T6>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAction<T1, T2, T3, T4, T5, T6>(typeName, methodName);
+        }
+
+        public ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7> CreateAction<T1, T2, T3, T4, T5, T6, T7>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.Action);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("action", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 7, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7)]);
+            var created = new ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7> CreateAction<T1, T2, T3, T4, T5, T6, T7>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAction<T1, T2, T3, T4, T5, T6, T7>(typeName, methodName);
+        }
+
+        public ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8> CreateAction<T1, T2, T3, T4, T5, T6, T7, T8>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.Action);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("action", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 8, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8)]);
+            var created = new ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8> CreateAction<T1, T2, T3, T4, T5, T6, T7, T8>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAction<T1, T2, T3, T4, T5, T6, T7, T8>(typeName, methodName);
+        }
+
+        public ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9> CreateAction<T1, T2, T3, T4, T5, T6, T7, T8, T9>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.Action);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("action", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 9, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9)]);
+            var created = new ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9> CreateAction<T1, T2, T3, T4, T5, T6, T7, T8, T9>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAction<T1, T2, T3, T4, T5, T6, T7, T8, T9>(typeName, methodName);
+        }
+
+        public ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10> CreateAction<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.Action);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("action", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(T10));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 10, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(T10)]);
+            var created = new ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10> CreateAction<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAction<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(typeName, methodName);
+        }
+
         // func
         public ScriptFuncMethod<TResult> CreateFuncMethod<TResult>(string typeName, string methodName)
         {
@@ -387,6 +542,161 @@ public static class ScriptFuncHelper
             return self.CreateFuncMethod<T1, T2, T3, T4, T5, TResult>(typeName, methodName);
         }
 
+
+        public ScriptFuncMethod<T1, T2, T3, T4, T5, T6, TResult> CreateFunc<T1, T2, T3, T4, T5, T6, TResult>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.Func);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptFuncMethod<T1, T2, T3, T4, T5, T6, TResult> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("func", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(TResult));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptFuncMethod<T1, T2, T3, T4, T5, T6, TResult>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 6, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(TResult)]);
+            var created = new ScriptFuncMethod<T1, T2, T3, T4, T5, T6, TResult>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptFuncMethod<T1, T2, T3, T4, T5, T6, TResult> CreateFunc<T1, T2, T3, T4, T5, T6, TResult>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateFunc<T1, T2, T3, T4, T5, T6, TResult>(typeName, methodName);
+        }
+
+        public ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, TResult> CreateFunc<T1, T2, T3, T4, T5, T6, T7, TResult>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.Func);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, TResult> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("func", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(TResult));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, TResult>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 7, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(TResult)]);
+            var created = new ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, TResult>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, TResult> CreateFunc<T1, T2, T3, T4, T5, T6, T7, TResult>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateFunc<T1, T2, T3, T4, T5, T6, T7, TResult>(typeName, methodName);
+        }
+
+        public ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, TResult> CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.Func);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, TResult> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("func", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(TResult));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, TResult>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 8, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(TResult)]);
+            var created = new ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, TResult> CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(typeName, methodName);
+        }
+
+        public ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult> CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.Func);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("func", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(TResult));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 9, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(TResult)]);
+            var created = new ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult> CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(typeName, methodName);
+        }
+
+        public ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult> CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.Func);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("func", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(T10), typeof(TResult));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 10, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(T10), typeof(TResult)]);
+            var created = new ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult> CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(typeName, methodName);
+        }
 
         // async_action
         public ScriptAsyncActionMethod CreateAsyncActionMethod(string typeName, string methodName)
@@ -576,6 +886,161 @@ public static class ScriptFuncHelper
         }
 
 
+        public ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6> CreateAsyncAction<T1, T2, T3, T4, T5, T6>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.AsyncAction);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("async-action", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 6, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6)]);
+            var created = new ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6> CreateAsyncAction<T1, T2, T3, T4, T5, T6>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAsyncAction<T1, T2, T3, T4, T5, T6>(typeName, methodName);
+        }
+
+        public ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7> CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.AsyncAction);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("async-action", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 7, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7)]);
+            var created = new ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7> CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7>(typeName, methodName);
+        }
+
+        public ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8> CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.AsyncAction);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("async-action", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 8, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8)]);
+            var created = new ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8> CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8>(typeName, methodName);
+        }
+
+        public ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9> CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8, T9>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.AsyncAction);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("async-action", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 9, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9)]);
+            var created = new ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9> CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8, T9>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8, T9>(typeName, methodName);
+        }
+
+        public ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10> CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.AsyncAction);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("async-action", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(T10));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 10, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(T10)]);
+            var created = new ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptAsyncActionMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10> CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(typeName, methodName);
+        }
+
         // async_func
         public ScriptAsyncFuncMethod<TResult> CreateAsyncFuncMethod<TResult>(string typeName, string methodName)
         {
@@ -763,6 +1228,161 @@ public static class ScriptFuncHelper
             return self.CreateAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(typeName, methodName);
         }
 
+        public ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, TResult> CreateAsyncFunc<T1, T2, T3, T4, T5, T6, TResult>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.AsyncFunc);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, TResult> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("async-func", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(TResult));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, TResult>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 6, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(TResult)]);
+            var created = new ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, TResult>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, TResult> CreateAsyncFunc<T1, T2, T3, T4, T5, T6, TResult>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAsyncFunc<T1, T2, T3, T4, T5, T6, TResult>(typeName, methodName);
+        }
+
+        public ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, TResult> CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, TResult>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.AsyncFunc);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, TResult> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("async-func", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(TResult));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, TResult>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 7, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(TResult)]);
+            var created = new ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, TResult>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, TResult> CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, TResult>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, TResult>(typeName, methodName);
+        }
+
+        public ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, TResult> CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.AsyncFunc);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, TResult> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("async-func", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(TResult));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, TResult>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 8, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(TResult)]);
+            var created = new ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, TResult> CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(typeName, methodName);
+        }
+
+        public ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult> CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.AsyncFunc);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("async-func", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(TResult));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 9, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(TResult)]);
+            var created = new ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult> CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(typeName, methodName);
+        }
+
+        public ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult> CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(string typeName, string methodName)
+        {
+            var uniqueKey = new StaticMethodKey(typeName, methodName, MethodKind.AsyncFunc);
+            if (self.StaticUniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult> uniqueProxy)
+            {
+                return uniqueProxy;
+            }
+
+            var key = CacheKey("async-func", typeName, methodName, typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(T10), typeof(TResult));
+            if (self.StaticProxies.TryGetValue(key, out var cached))
+            {
+                return (ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>)cached;
+            }
+
+            var (overloads, method) = self.FindStaticMethod(typeName, methodName, 10, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(T6), typeof(T7), typeof(T8), typeof(T9), typeof(T10), typeof(TResult)]);
+            var created = new ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(self, method);
+            self.StaticProxies[key] = created;
+            if (overloads == 1)
+            {
+                self.StaticUniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        public ScriptAsyncFuncMethod<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult> CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(string qualifiedName)
+        {
+            var (typeName, methodName) = CompiledScript.SplitQualifiedName(qualifiedName);
+            return self.CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(typeName, methodName);
+        }
+
         #endregion CreateMethod
 
         #region Invoke
@@ -785,6 +1405,21 @@ public static class ScriptFuncHelper
         public void InvokeAction<T1, T2, T3, T4, T5>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5) =>
             self.CreateActionMethod<T1, T2, T3, T4, T5>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5);
 
+        public void InvokeAction<T1, T2, T3, T4, T5, T6>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6) =>
+            self.CreateAction<T1, T2, T3, T4, T5, T6>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5, arg6);
+
+        public void InvokeAction<T1, T2, T3, T4, T5, T6, T7>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7) =>
+            self.CreateAction<T1, T2, T3, T4, T5, T6, T7>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+
+        public void InvokeAction<T1, T2, T3, T4, T5, T6, T7, T8>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8) =>
+            self.CreateAction<T1, T2, T3, T4, T5, T6, T7, T8>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
+
+        public void InvokeAction<T1, T2, T3, T4, T5, T6, T7, T8, T9>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, T9 arg9) =>
+            self.CreateAction<T1, T2, T3, T4, T5, T6, T7, T8, T9>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
+
+        public void InvokeAction<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, T9 arg9, T10 arg10) =>
+            self.CreateAction<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
+
         public TResult InvokeFunc<TResult>(string typeName, string methodName) =>
             self.CreateFuncMethod<TResult>(typeName, methodName).Invoke();
 
@@ -802,6 +1437,21 @@ public static class ScriptFuncHelper
 
         public TResult InvokeFunc<T1, T2, T3, T4, T5, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5) =>
             self.CreateFuncMethod<T1, T2, T3, T4, T5, TResult>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5);
+
+        public TResult InvokeFunc<T1, T2, T3, T4, T5, T6, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6) =>
+            self.CreateFunc<T1, T2, T3, T4, T5, T6, TResult>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5, arg6);
+
+        public TResult InvokeFunc<T1, T2, T3, T4, T5, T6, T7, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7) =>
+            self.CreateFunc<T1, T2, T3, T4, T5, T6, T7, TResult>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+
+        public TResult InvokeFunc<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8) =>
+            self.CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
+
+        public TResult InvokeFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, T9 arg9) =>
+            self.CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
+
+        public TResult InvokeFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, T9 arg9, T10 arg10) =>
+            self.CreateFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(typeName, methodName).Invoke(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
 
         public Task InvokeAsyncAction(string typeName, string methodName) =>
             self.CreateAsyncActionMethod(typeName, methodName).InvokeAsync();
@@ -821,6 +1471,21 @@ public static class ScriptFuncHelper
         public Task InvokeAsyncAction<T1, T2, T3, T4, T5>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5) =>
             self.CreateAsyncActionMethod<T1, T2, T3, T4, T5>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5);
 
+        public Task InvokeAsyncAction<T1, T2, T3, T4, T5, T6>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6) =>
+            self.CreateAsyncAction<T1, T2, T3, T4, T5, T6>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5, arg6);
+
+        public Task InvokeAsyncAction<T1, T2, T3, T4, T5, T6, T7>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7) =>
+            self.CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+
+        public Task InvokeAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8) =>
+            self.CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
+
+        public Task InvokeAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8, T9>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, T9 arg9) =>
+            self.CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8, T9>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
+
+        public Task InvokeAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, T9 arg9, T10 arg10) =>
+            self.CreateAsyncAction<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
+
         public Task<TResult> InvokeAsyncFunc<TResult>(string typeName, string methodName) =>
             self.CreateAsyncFuncMethod<TResult>(typeName, methodName).InvokeAsync();
 
@@ -838,6 +1503,21 @@ public static class ScriptFuncHelper
 
         public Task<TResult> InvokeAsyncFunc<T1, T2, T3, T4, T5, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5) =>
             self.CreateAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5);
+
+        public Task<TResult> InvokeAsyncFunc<T1, T2, T3, T4, T5, T6, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6) =>
+            self.CreateAsyncFunc<T1, T2, T3, T4, T5, T6, TResult>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5, arg6);
+
+        public Task<TResult> InvokeAsyncFunc<T1, T2, T3, T4, T5, T6, T7, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7) =>
+            self.CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, TResult>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5, arg6, arg7);
+
+        public Task<TResult> InvokeAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8) =>
+            self.CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
+
+        public Task<TResult> InvokeAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, T9 arg9) =>
+            self.CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, TResult>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
+
+        public Task<TResult> InvokeAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(string typeName, string methodName, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, T9 arg9, T10 arg10) =>
+            self.CreateAsyncFunc<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, TResult>(typeName, methodName).InvokeAsync(arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
 
         #endregion Invoke
     }

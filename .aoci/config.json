@@ -14,7 +14,8 @@
     ".ruff_cache",
     ".tox",
     ".nox",
-    "htmlcov"
+    "htmlcov",
+    ".workbuddy"
   ],
   "exclude_root_dirs": [
     "backup",

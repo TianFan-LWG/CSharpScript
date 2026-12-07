@@ -5,6 +5,7 @@ BenchmarkDotNet.Artifacts/
 TestResults/
 .vs/
 .idea/
+.workbuddy/
 *.user
 *.suo
 *.log

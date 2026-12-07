@@ -115,7 +115,7 @@ var load = script.CreateAsyncFuncMethod<string, int>("Loader.LoadAsync");
 int value = await load.InvokeAsync("key");
 ```
 
-每类代理都支持 0~5 个参数，并提供「类名 + 方法名」与「点分隔全名」两种重载。同名重载由泛型参数区分，不会猜测：
+每类代理都支持 0~10 个参数，并提供「类名 + 方法名」与「点分隔全名」两种重载。同名重载由泛型参数区分，不会猜测：
 
 ```csharp
 var byInt = script.CreateFuncMethod<int, string>("Ops.Run");     // Run(int)
@@ -165,7 +165,7 @@ int added = add.Invoke(5);
 
 代理缓存分对象级与类型级，各自两层。对象级按「方法名 + 家族」与「方法名 + 家族 + 全部泛型参数类型」缓存绑定到本对象的代理；类型级缓存的是不绑定实例的开放委托包装，同样先按「方法名 + 家族」命中，未命中再按泛型形状查找并构建。因此方法名不重载时，连同一类型的**新对象**首次调用也不会再做反射查找，只付一次字典查表。第二层形状键只在方法名存在重载时才会用到。
 
-`ScriptObject` 还提供与 `Create*` 家族一一对应的便捷调用，覆盖 0~5 个参数。泛型参数顺序统一为「参数类型…，返回类型」，最后一个泛型参数是返回类型：
+`ScriptObject` 还提供与 `Create*` 家族一一对应的便捷调用，覆盖 0~10 个参数。泛型参数顺序统一为「参数类型…，返回类型」，最后一个泛型参数是返回类型：
 
 ```csharp
 int added = counter.InvokeFunc<int, int>("Add", 5);          // int Add(int)
