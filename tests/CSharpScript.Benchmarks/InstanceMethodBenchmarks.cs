@@ -68,6 +68,10 @@ public class InstanceMethodBenchmarks
     [Benchmark]
     public int FirstCall_NewObject() => _script.CreateObject("Counter").InvokeFunc<int, int, int>("Add", _a, _b);
 
+    /// <summary>只创建对象不调用：用作 FirstCall_NewObject 的差值基线，隔离对象创建本身的成本。</summary>
+    [Benchmark]
+    public object CreateObject_Only() => _script.CreateObject("Counter");
+
     private sealed class NativeCounter
     {
         private int _value = 0;

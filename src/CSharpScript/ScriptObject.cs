@@ -10,6 +10,13 @@ public sealed class ScriptObject
     private readonly ConcurrentDictionary<string, object> _actions = new();
     private readonly ConcurrentDictionary<string, object> _members = new();
 
+    /// <summary>
+    /// 唯一方法名前置缓存：键为 (名称, 家族)。方法是 name 在实例类型中唯一时写入，
+    /// 成员是解析成功后直接写入；键上的家族位保证方法与成员、各代理家族之间不会互相覆盖。
+    /// 命中时不再拼接含泛型形状的完整缓存键，是实例调用热路径的第一层。
+    /// </summary>
+    private readonly ConcurrentDictionary<MemberKey, object> _uniqueProxies = new();
+
     internal ScriptObject(CompiledScript script, object instance)
     {
         Script = script;
@@ -30,6 +37,12 @@ public sealed class ScriptObject
 
     public T Get<T>(string memberName)
     {
+        var uniqueKey = new MemberKey(memberName, MethodKind.Get);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is Func<object?, T> uniqueGetter)
+        {
+            return uniqueGetter(Instance);
+        }
+
         var key = CacheKey(memberName, "get", typeof(T));
         if (_members.TryGetValue(key, out var cached) && cached is Func<object?, T> getter)
         {
@@ -40,6 +53,7 @@ public sealed class ScriptObject
             ?? MemberAccessor.CreateGetter<T>(InstanceType, key,
                 CompiledScript.FindMember(InstanceType, memberName, writable: false), Instance);
         _members[key] = getter;
+        _uniqueProxies[uniqueKey] = getter;
         return getter(Instance);
     }
 
@@ -47,6 +61,13 @@ public sealed class ScriptObject
 
     public void Set<T>(string memberName, T value)
     {
+        var uniqueKey = new MemberKey(memberName, MethodKind.Set);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is Action<object?, T> uniqueSetter)
+        {
+            uniqueSetter(Instance, value);
+            return;
+        }
+
         var key = CacheKey(memberName, "set", typeof(T));
         if (_members.TryGetValue(key, out var cached) && cached is Action<object?, T> setter)
         {
@@ -58,632 +79,1043 @@ public sealed class ScriptObject
             ?? MemberAccessor.CreateSetter<T>(InstanceType, key,
                 CompiledScript.FindMember(InstanceType, memberName, writable: true), Instance);
         _members[key] = setter;
+        _uniqueProxies[uniqueKey] = setter;
         setter(Instance, value);
     }
 
     public ScriptObjectActionMethod CreateActionMethod(string methodName)
     {
-        var key = CacheKey(methodName, "action");
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectActionMethod action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Action);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectActionMethod uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAction(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAction(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectActionMethod(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 0);
-            open = ScriptObjectFuncHelper.CreateAction(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectActionMethod(this, open)
-                : new ScriptObjectActionMethod(this, method);
+            var shared = new ScriptObjectActionMethod(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "action");
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectActionMethod cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAction(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 0);
+            open = ScriptObjectFuncHelper.CreateAction(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectActionMethod(this, open) : new ScriptObjectActionMethod(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectActionMethod(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectActionMethod<T1> CreateActionMethod<T1>(string methodName)
     {
-        var key = CacheKey(methodName, "action", typeof(T1));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectActionMethod<T1> action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Action);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectActionMethod<T1> uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAction<T1>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAction<T1>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectActionMethod<T1>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
-            open = ScriptObjectFuncHelper.CreateAction<T1>(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectActionMethod<T1>(this, open)
-                : new ScriptObjectActionMethod<T1>(this, method);
+            var shared = new ScriptObjectActionMethod<T1>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "action", typeof(T1));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectActionMethod<T1> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAction<T1>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
+            open = ScriptObjectFuncHelper.CreateAction<T1>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectActionMethod<T1>(this, open) : new ScriptObjectActionMethod<T1>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectActionMethod<T1>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectActionMethod<T1, T2> CreateActionMethod<T1, T2>(string methodName)
     {
-        var key = CacheKey(methodName, "action", typeof(T1), typeof(T2));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectActionMethod<T1, T2> action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Action);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectActionMethod<T1, T2> uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAction<T1, T2>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAction<T1, T2>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectActionMethod<T1, T2>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
-            open = ScriptObjectFuncHelper.CreateAction<T1, T2>(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectActionMethod<T1, T2>(this, open)
-                : new ScriptObjectActionMethod<T1, T2>(this, method);
+            var shared = new ScriptObjectActionMethod<T1, T2>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "action", typeof(T1), typeof(T2));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectActionMethod<T1, T2> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAction<T1, T2>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
+            open = ScriptObjectFuncHelper.CreateAction<T1, T2>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectActionMethod<T1, T2>(this, open) : new ScriptObjectActionMethod<T1, T2>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectActionMethod<T1, T2>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectActionMethod<T1, T2, T3> CreateActionMethod<T1, T2, T3>(string methodName)
     {
-        var key = CacheKey(methodName, "action", typeof(T1), typeof(T2), typeof(T3));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectActionMethod<T1, T2, T3> action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Action);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectActionMethod<T1, T2, T3> uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAction<T1, T2, T3>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAction<T1, T2, T3>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectActionMethod<T1, T2, T3>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
-            open = ScriptObjectFuncHelper.CreateAction<T1, T2, T3>(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectActionMethod<T1, T2, T3>(this, open)
-                : new ScriptObjectActionMethod<T1, T2, T3>(this, method);
+            var shared = new ScriptObjectActionMethod<T1, T2, T3>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "action", typeof(T1), typeof(T2), typeof(T3));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectActionMethod<T1, T2, T3> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAction<T1, T2, T3>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
+            open = ScriptObjectFuncHelper.CreateAction<T1, T2, T3>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectActionMethod<T1, T2, T3>(this, open) : new ScriptObjectActionMethod<T1, T2, T3>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectActionMethod<T1, T2, T3>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectActionMethod<T1, T2, T3, T4> CreateActionMethod<T1, T2, T3, T4>(string methodName)
     {
-        var key = CacheKey(methodName, "action", typeof(T1), typeof(T2), typeof(T3), typeof(T4));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectActionMethod<T1, T2, T3, T4> action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Action);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectActionMethod<T1, T2, T3, T4> uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAction<T1, T2, T3, T4>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAction<T1, T2, T3, T4>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectActionMethod<T1, T2, T3, T4>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
-            open = ScriptObjectFuncHelper.CreateAction<T1, T2, T3, T4>(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectActionMethod<T1, T2, T3, T4>(this, open)
-                : new ScriptObjectActionMethod<T1, T2, T3, T4>(this, method);
+            var shared = new ScriptObjectActionMethod<T1, T2, T3, T4>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "action", typeof(T1), typeof(T2), typeof(T3), typeof(T4));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectActionMethod<T1, T2, T3, T4> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAction<T1, T2, T3, T4>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+            open = ScriptObjectFuncHelper.CreateAction<T1, T2, T3, T4>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectActionMethod<T1, T2, T3, T4>(this, open) : new ScriptObjectActionMethod<T1, T2, T3, T4>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectActionMethod<T1, T2, T3, T4>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectActionMethod<T1, T2, T3, T4, T5> CreateActionMethod<T1, T2, T3, T4, T5>(string methodName)
     {
-        var key = CacheKey(methodName, "action", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectActionMethod<T1, T2, T3, T4, T5> action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Action);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectActionMethod<T1, T2, T3, T4, T5> uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAction<T1, T2, T3, T4, T5>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAction<T1, T2, T3, T4, T5>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectActionMethod<T1, T2, T3, T4, T5>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
-            open = ScriptObjectFuncHelper.CreateAction<T1, T2, T3, T4, T5>(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectActionMethod<T1, T2, T3, T4, T5>(this, open)
-                : new ScriptObjectActionMethod<T1, T2, T3, T4, T5>(this, method);
+            var shared = new ScriptObjectActionMethod<T1, T2, T3, T4, T5>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "action", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectActionMethod<T1, T2, T3, T4, T5> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAction<T1, T2, T3, T4, T5>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+            open = ScriptObjectFuncHelper.CreateAction<T1, T2, T3, T4, T5>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectActionMethod<T1, T2, T3, T4, T5>(this, open) : new ScriptObjectActionMethod<T1, T2, T3, T4, T5>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectActionMethod<T1, T2, T3, T4, T5>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectFuncMethod<TResult> CreateFuncMethod<TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "func", typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectFuncMethod<TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Func);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectFuncMethod<TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetFunc<TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetFunc<TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectFuncMethod<TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 0);
-            open = ScriptObjectFuncHelper.CreateFunc<TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectFuncMethod<TResult>(this, open)
-                : new ScriptObjectFuncMethod<TResult>(this, method);
+            var shared = new ScriptObjectFuncMethod<TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "func", typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectFuncMethod<TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetFunc<TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 0);
+            open = ScriptObjectFuncHelper.CreateFunc<TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectFuncMethod<TResult>(this, open) : new ScriptObjectFuncMethod<TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectFuncMethod<TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectFuncMethod<T1, TResult> CreateFuncMethod<T1, TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "func", typeof(T1), typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectFuncMethod<T1, TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Func);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectFuncMethod<T1, TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetFunc<T1, TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetFunc<T1, TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectFuncMethod<T1, TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
-            open = ScriptObjectFuncHelper.CreateFunc<T1, TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectFuncMethod<T1, TResult>(this, open)
-                : new ScriptObjectFuncMethod<T1, TResult>(this, method);
+            var shared = new ScriptObjectFuncMethod<T1, TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "func", typeof(T1), typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectFuncMethod<T1, TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetFunc<T1, TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
+            open = ScriptObjectFuncHelper.CreateFunc<T1, TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectFuncMethod<T1, TResult>(this, open) : new ScriptObjectFuncMethod<T1, TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectFuncMethod<T1, TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectFuncMethod<T1, T2, TResult> CreateFuncMethod<T1, T2, TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "func", typeof(T1), typeof(T2), typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectFuncMethod<T1, T2, TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Func);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectFuncMethod<T1, T2, TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetFunc<T1, T2, TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetFunc<T1, T2, TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectFuncMethod<T1, T2, TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
-            open = ScriptObjectFuncHelper.CreateFunc<T1, T2, TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectFuncMethod<T1, T2, TResult>(this, open)
-                : new ScriptObjectFuncMethod<T1, T2, TResult>(this, method);
+            var shared = new ScriptObjectFuncMethod<T1, T2, TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "func", typeof(T1), typeof(T2), typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectFuncMethod<T1, T2, TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetFunc<T1, T2, TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
+            open = ScriptObjectFuncHelper.CreateFunc<T1, T2, TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectFuncMethod<T1, T2, TResult>(this, open) : new ScriptObjectFuncMethod<T1, T2, TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectFuncMethod<T1, T2, TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectFuncMethod<T1, T2, T3, TResult> CreateFuncMethod<T1, T2, T3, TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "func", typeof(T1), typeof(T2), typeof(T3), typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectFuncMethod<T1, T2, T3, TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Func);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectFuncMethod<T1, T2, T3, TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetFunc<T1, T2, T3, TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetFunc<T1, T2, T3, TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectFuncMethod<T1, T2, T3, TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
-            open = ScriptObjectFuncHelper.CreateFunc<T1, T2, T3, TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectFuncMethod<T1, T2, T3, TResult>(this, open)
-                : new ScriptObjectFuncMethod<T1, T2, T3, TResult>(this, method);
+            var shared = new ScriptObjectFuncMethod<T1, T2, T3, TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "func", typeof(T1), typeof(T2), typeof(T3), typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectFuncMethod<T1, T2, T3, TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetFunc<T1, T2, T3, TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
+            open = ScriptObjectFuncHelper.CreateFunc<T1, T2, T3, TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectFuncMethod<T1, T2, T3, TResult>(this, open) : new ScriptObjectFuncMethod<T1, T2, T3, TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectFuncMethod<T1, T2, T3, TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectFuncMethod<T1, T2, T3, T4, TResult> CreateFuncMethod<T1, T2, T3, T4, TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "func", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectFuncMethod<T1, T2, T3, T4, TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Func);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectFuncMethod<T1, T2, T3, T4, TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetFunc<T1, T2, T3, T4, TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetFunc<T1, T2, T3, T4, TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
-            open = ScriptObjectFuncHelper.CreateFunc<T1, T2, T3, T4, TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>(this, open)
-                : new ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>(this, method);
+            var shared = new ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "func", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectFuncMethod<T1, T2, T3, T4, TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetFunc<T1, T2, T3, T4, TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+            open = ScriptObjectFuncHelper.CreateFunc<T1, T2, T3, T4, TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>(this, open) : new ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectFuncMethod<T1, T2, T3, T4, TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult> CreateFuncMethod<T1, T2, T3, T4, T5, TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "func", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.Func);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetFunc<T1, T2, T3, T4, T5, TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetFunc<T1, T2, T3, T4, T5, TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
-            open = ScriptObjectFuncHelper.CreateFunc<T1, T2, T3, T4, T5, TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open)
-                : new ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>(this, method);
+            var shared = new ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "func", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetFunc<T1, T2, T3, T4, T5, TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+            open = ScriptObjectFuncHelper.CreateFunc<T1, T2, T3, T4, T5, TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open) : new ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncActionMethod CreateAsyncActionMethod(string methodName)
     {
-        var key = CacheKey(methodName, "async-action");
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncActionMethod action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncAction);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncActionMethod uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncAction(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncAction(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectAsyncActionMethod(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 0);
-            open = ScriptObjectFuncHelper.CreateAsyncAction(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectAsyncActionMethod(this, open)
-                : new ScriptObjectAsyncActionMethod(this, method);
+            var shared = new ScriptObjectAsyncActionMethod(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "async-action");
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncActionMethod cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncAction(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 0);
+            open = ScriptObjectFuncHelper.CreateAsyncAction(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncActionMethod(this, open) : new ScriptObjectAsyncActionMethod(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncActionMethod(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncActionMethod<T1> CreateAsyncActionMethod<T1>(string methodName)
     {
-        var key = CacheKey(methodName, "async-action", typeof(T1));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncActionMethod<T1> action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncAction);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncActionMethod<T1> uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncAction<T1>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncAction<T1>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectAsyncActionMethod<T1>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
-            open = ScriptObjectFuncHelper.CreateAsyncAction<T1>(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectAsyncActionMethod<T1>(this, open)
-                : new ScriptObjectAsyncActionMethod<T1>(this, method);
+            var shared = new ScriptObjectAsyncActionMethod<T1>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "async-action", typeof(T1));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncActionMethod<T1> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncAction<T1>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
+            open = ScriptObjectFuncHelper.CreateAsyncAction<T1>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncActionMethod<T1>(this, open) : new ScriptObjectAsyncActionMethod<T1>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncActionMethod<T1>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncActionMethod<T1, T2> CreateAsyncActionMethod<T1, T2>(string methodName)
     {
-        var key = CacheKey(methodName, "async-action", typeof(T1), typeof(T2));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncActionMethod<T1, T2> action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncAction);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncActionMethod<T1, T2> uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectAsyncActionMethod<T1, T2>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
-            open = ScriptObjectFuncHelper.CreateAsyncAction<T1, T2>(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectAsyncActionMethod<T1, T2>(this, open)
-                : new ScriptObjectAsyncActionMethod<T1, T2>(this, method);
+            var shared = new ScriptObjectAsyncActionMethod<T1, T2>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "async-action", typeof(T1), typeof(T2));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncActionMethod<T1, T2> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
+            open = ScriptObjectFuncHelper.CreateAsyncAction<T1, T2>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncActionMethod<T1, T2>(this, open) : new ScriptObjectAsyncActionMethod<T1, T2>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncActionMethod<T1, T2>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncActionMethod<T1, T2, T3> CreateAsyncActionMethod<T1, T2, T3>(string methodName)
     {
-        var key = CacheKey(methodName, "async-action", typeof(T1), typeof(T2), typeof(T3));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncActionMethod<T1, T2, T3> action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncAction);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncActionMethod<T1, T2, T3> uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2, T3>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2, T3>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectAsyncActionMethod<T1, T2, T3>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
-            open = ScriptObjectFuncHelper.CreateAsyncAction<T1, T2, T3>(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectAsyncActionMethod<T1, T2, T3>(this, open)
-                : new ScriptObjectAsyncActionMethod<T1, T2, T3>(this, method);
+            var shared = new ScriptObjectAsyncActionMethod<T1, T2, T3>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "async-action", typeof(T1), typeof(T2), typeof(T3));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncActionMethod<T1, T2, T3> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2, T3>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
+            open = ScriptObjectFuncHelper.CreateAsyncAction<T1, T2, T3>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncActionMethod<T1, T2, T3>(this, open) : new ScriptObjectAsyncActionMethod<T1, T2, T3>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncActionMethod<T1, T2, T3>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncActionMethod<T1, T2, T3, T4> CreateAsyncActionMethod<T1, T2, T3, T4>(string methodName)
     {
-        var key = CacheKey(methodName, "async-action", typeof(T1), typeof(T2), typeof(T3), typeof(T4));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncActionMethod<T1, T2, T3, T4> action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncAction);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncActionMethod<T1, T2, T3, T4> uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2, T3, T4>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2, T3, T4>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectAsyncActionMethod<T1, T2, T3, T4>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
-            open = ScriptObjectFuncHelper.CreateAsyncAction<T1, T2, T3, T4>(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectAsyncActionMethod<T1, T2, T3, T4>(this, open)
-                : new ScriptObjectAsyncActionMethod<T1, T2, T3, T4>(this, method);
+            var shared = new ScriptObjectAsyncActionMethod<T1, T2, T3, T4>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "async-action", typeof(T1), typeof(T2), typeof(T3), typeof(T4));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncActionMethod<T1, T2, T3, T4> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2, T3, T4>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+            open = ScriptObjectFuncHelper.CreateAsyncAction<T1, T2, T3, T4>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncActionMethod<T1, T2, T3, T4>(this, open) : new ScriptObjectAsyncActionMethod<T1, T2, T3, T4>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncActionMethod<T1, T2, T3, T4>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5> CreateAsyncActionMethod<T1, T2, T3, T4, T5>(string methodName)
     {
-        var key = CacheKey(methodName, "async-action", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5> action)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncAction);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5> uniqueProxy)
         {
-            return action;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2, T3, T4, T5>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2, T3, T4, T5>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            action = new ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
-            open = ScriptObjectFuncHelper.CreateAsyncAction<T1, T2, T3, T4, T5>(InstanceType, key, method);
-            action = open is not null
-                ? new ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>(this, open)
-                : new ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>(this, method);
+            var shared = new ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = action;
-        return action;
+        var key = CacheKey(methodName, "async-action", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncAction<T1, T2, T3, T4, T5>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+            open = ScriptObjectFuncHelper.CreateAsyncAction<T1, T2, T3, T4, T5>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>(this, open) : new ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncActionMethod<T1, T2, T3, T4, T5>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncFuncMethod<TResult> CreateAsyncFuncMethod<TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "async-func", typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncFuncMethod<TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncFunc);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncFuncMethod<TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncFunc<TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncFunc<TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectAsyncFuncMethod<TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 0);
-            open = ScriptObjectFuncHelper.CreateAsyncFunc<TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectAsyncFuncMethod<TResult>(this, open)
-                : new ScriptObjectAsyncFuncMethod<TResult>(this, method);
+            var shared = new ScriptObjectAsyncFuncMethod<TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "async-func", typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncFuncMethod<TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncFunc<TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 0);
+            open = ScriptObjectFuncHelper.CreateAsyncFunc<TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncFuncMethod<TResult>(this, open) : new ScriptObjectAsyncFuncMethod<TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncFuncMethod<TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncFuncMethod<T1, TResult> CreateAsyncFuncMethod<T1, TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "async-func", typeof(T1), typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncFuncMethod<T1, TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncFunc);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncFuncMethod<T1, TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncFunc<T1, TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncFunc<T1, TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectAsyncFuncMethod<T1, TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
-            open = ScriptObjectFuncHelper.CreateAsyncFunc<T1, TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectAsyncFuncMethod<T1, TResult>(this, open)
-                : new ScriptObjectAsyncFuncMethod<T1, TResult>(this, method);
+            var shared = new ScriptObjectAsyncFuncMethod<T1, TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "async-func", typeof(T1), typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncFuncMethod<T1, TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncFunc<T1, TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 1, [typeof(T1)]);
+            open = ScriptObjectFuncHelper.CreateAsyncFunc<T1, TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncFuncMethod<T1, TResult>(this, open) : new ScriptObjectAsyncFuncMethod<T1, TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncFuncMethod<T1, TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncFuncMethod<T1, T2, TResult> CreateAsyncFuncMethod<T1, T2, TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "async-func", typeof(T1), typeof(T2), typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncFuncMethod<T1, T2, TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncFunc);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncFuncMethod<T1, T2, TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectAsyncFuncMethod<T1, T2, TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
-            open = ScriptObjectFuncHelper.CreateAsyncFunc<T1, T2, TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectAsyncFuncMethod<T1, T2, TResult>(this, open)
-                : new ScriptObjectAsyncFuncMethod<T1, T2, TResult>(this, method);
+            var shared = new ScriptObjectAsyncFuncMethod<T1, T2, TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "async-func", typeof(T1), typeof(T2), typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncFuncMethod<T1, T2, TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 2, [typeof(T1), typeof(T2)]);
+            open = ScriptObjectFuncHelper.CreateAsyncFunc<T1, T2, TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncFuncMethod<T1, T2, TResult>(this, open) : new ScriptObjectAsyncFuncMethod<T1, T2, TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncFuncMethod<T1, T2, TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult> CreateAsyncFuncMethod<T1, T2, T3, TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "async-func", typeof(T1), typeof(T2), typeof(T3), typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncFunc);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, T3, TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, T3, TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
-            open = ScriptObjectFuncHelper.CreateAsyncFunc<T1, T2, T3, TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>(this, open)
-                : new ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>(this, method);
+            var shared = new ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "async-func", typeof(T1), typeof(T2), typeof(T3), typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, T3, TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 3, [typeof(T1), typeof(T2), typeof(T3)]);
+            open = ScriptObjectFuncHelper.CreateAsyncFunc<T1, T2, T3, TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>(this, open) : new ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncFuncMethod<T1, T2, T3, TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult> CreateAsyncFuncMethod<T1, T2, T3, T4, TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "async-func", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncFunc);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, T3, T4, TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, T3, T4, TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
-            open = ScriptObjectFuncHelper.CreateAsyncFunc<T1, T2, T3, T4, TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>(this, open)
-                : new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>(this, method);
+            var shared = new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "async-func", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, T3, T4, TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 4, [typeof(T1), typeof(T2), typeof(T3), typeof(T4)]);
+            open = ScriptObjectFuncHelper.CreateAsyncFunc<T1, T2, T3, T4, TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>(this, open) : new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
 
     public ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult> CreateAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(string methodName)
     {
-        var key = CacheKey(methodName, "async-func", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(TResult));
-        if (_actions.TryGetValue(key, out var cached) && cached is ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult> func)
+        var uniqueKey = new MemberKey(methodName, MethodKind.AsyncFunc);
+        if (_uniqueProxies.TryGetValue(uniqueKey, out var uniqueHit) && uniqueHit is ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult> uniqueProxy)
         {
-            return func;
+            return uniqueProxy;
         }
 
-        var open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, T3, T4, T5, TResult>(InstanceType, key);
+        // 类型级唯一层命中说明方法名在该类型中唯一，直接构造对象级代理，不拼接形状键。
+        var open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, T3, T4, T5, TResult>(InstanceType, uniqueKey);
         if (open is not null)
         {
-            func = new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open);
-        }
-        else
-        {
-            var method = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
-            open = ScriptObjectFuncHelper.CreateAsyncFunc<T1, T2, T3, T4, T5, TResult>(InstanceType, key, method);
-            func = open is not null
-                ? new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open)
-                : new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(this, method);
+            var shared = new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open);
+            _uniqueProxies[uniqueKey] = shared;
+            return shared;
         }
 
-        _actions[key] = func;
-        return func;
+        var key = CacheKey(methodName, "async-func", typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5), typeof(TResult));
+        if (_actions.TryGetValue(key, out var cachedHit) && cachedHit is ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult> cachedProxy)
+        {
+            return cachedProxy;
+        }
+
+        open = ScriptObjectFuncHelper.GetAsyncFunc<T1, T2, T3, T4, T5, TResult>(InstanceType, key);
+        if (open is null)
+        {
+            var (overloads, method) = Script.FindInstanceMethod(Instance, methodName, 5, [typeof(T1), typeof(T2), typeof(T3), typeof(T4), typeof(T5)]);
+            open = ScriptObjectFuncHelper.CreateAsyncFunc<T1, T2, T3, T4, T5, TResult>(InstanceType, uniqueKey, key, overloads, method);
+            var created = open is not null ? new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open) : new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(this, method);
+            _actions[key] = created;
+            if (overloads == 1)
+            {
+                _uniqueProxies[uniqueKey] = created;
+            }
+
+            return created;
+        }
+
+        var proxy = new ScriptObjectAsyncFuncMethod<T1, T2, T3, T4, T5, TResult>(this, open);
+        _actions[key] = proxy;
+        return proxy;
     }
+
+    // ---- 便捷调用入口 ----
 
     public void InvokeAction(string methodName) => CreateActionMethod(methodName).Invoke();
 

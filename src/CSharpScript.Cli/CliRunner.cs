@@ -5,16 +5,39 @@ namespace CSharpScript.Cli;
 
 public static class CliRunner
 {
-    public const string Usage = "用法: CSharpScript.Cli <脚本.scs> <函数名> [参数...]";
+    public const string Usage =
+        """
+        用法:
+          CSharpScript.Cli <脚本.scs> <函数名> [参数...]   执行一次函数调用
+          CSharpScript.Cli                                进入交互模式
+          CSharpScript.Cli <脚本.scs>                     加载脚本后进入交互模式
 
-    public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error)
+        交互模式下输入 help 查看命令，exit 退出。
+        """;
+
+    public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, TextReader? input = null)
     {
-        if (!CliArgumentsParser.TryParse(args, out var command, out var message))
-        {
-            await error.WriteLineAsync(message == "help" ? Usage : $"错误: {message}\n{Usage}");
-            return message == "help" ? 0 : 2;
-        }
+        var invocation = CliArgumentsParser.Parse(args);
 
+        switch (invocation.Mode)
+        {
+            case CliMode.Help:
+                await error.WriteLineAsync(Usage);
+                return 0;
+
+            case CliMode.Interactive:
+                using (var session = new InteractiveSession(output, error))
+                {
+                    return await session.RunAsync(input ?? Console.In, invocation.ScriptPath);
+                }
+
+            default:
+                return await ExecuteAsync(invocation.Command!, output, error);
+        }
+    }
+
+    private static async Task<int> ExecuteAsync(CliCommand command, TextWriter output, TextWriter error)
+    {
         try
         {
             using var engine = new ScriptEngine();
