@@ -409,6 +409,22 @@ The project pins SDK 10.0.201 via `global.json` and targets `net10.0`. The Relea
 - Scripts run in-process with full trust; there is no sandbox or permission isolation, so only load scripts from trusted sources.
 - The host can only access type members declared `public` in the script; declarations without an explicit modifier follow C# default accessibility (top-level types are `internal`, class members are `private`).
 - The first release does not support hot reload, debugger integration, or dynamic NuGet references.
+  - "Dynamic NuGet references" means only that a script cannot pull in a NuGet package by name at runtime: scripts have no `#r "nuget:..."` preprocessor and no package resolver. NuGet packages installed and referenced by the host application can be used by scripts directly — add the assembly to `ScriptEngineOptions.ExtraAssemblies` (or point `ExtraReferences` at the dll path at compile time) and use it with a normal `using`:
+
+    ```csharp
+    // the host application already references Newtonsoft.Json
+    options.ExtraAssemblies.Add(typeof(Newtonsoft.Json.JsonConvert).Assembly);
+    ```
+
+    ```csharp
+    // the script uses the package as-is
+    public static class JsonLib
+    {
+        public static string Dump() => Newtonsoft.Json.JsonConvert.SerializeObject(new { id = 1 });
+    }
+    ```
+
+    The default reference set comes from the host process's `TRUSTED_PLATFORM_ASSEMBLIES`, so packages already loaded with the host usually need no explicit registration.
 - Imported scripts should contain only type declarations; top-level statements are meant for entry scripts, and only one script in a compilation may use them.
 
 See [docs/设计文档.md](docs/设计文档.md) for the detailed design (Chinese).

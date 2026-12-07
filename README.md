@@ -409,6 +409,22 @@ dotnet run -c Release --project tests/CSharpScript.Benchmarks   # 调用开销�
 - 脚本在进程内以完全信任运行，不提供沙箱或权限隔离，只应加载可信来源。
 - 宿主只能访问脚本中声明为 `public` 的类型成员；未显式修饰的声明按 C# 默认可访问性处理（顶层类型 `internal`、类成员 `private`）。
 - 首期不支持热重载、调试器集成、动态 NuGet 引用。
+  - 这里的「动态 NuGet 引用」只指脚本自己在运行期按包名引入 NuGet 包：脚本没有 `#r "nuget:..."` 这类预处理器，也没有包解析器。主程序安装并引用的 NuGet 包可以直接给脚本使用，把程序集加入 `ScriptEngineOptions.ExtraAssemblies`（或在编译期用 `ExtraReferences` 指定 dll 路径）即可，脚本里正常 `using`：
+
+    ```csharp
+    // 主程序已引用 Newtonsoft.Json
+    options.ExtraAssemblies.Add(typeof(Newtonsoft.Json.JsonConvert).Assembly);
+    ```
+
+    ```csharp
+    // 脚本直接使用该包，无需额外声明
+    public static class JsonLib
+    {
+        public static string Dump() => Newtonsoft.Json.JsonConvert.SerializeObject(new { id = 1 });
+    }
+    ```
+
+    默认引用集取宿主进程的 `TRUSTED_PLATFORM_ASSEMBLIES`，已经随主程序加载的包引用通常不必再显式添加。
 - 导入脚本建议只包含类型声明；顶层语句仅用于入口脚本，同一次编译中只能有一个脚本使用顶层语句。
 
 详细设计见 [docs/设计文档.md](docs/设计文档.md)。
