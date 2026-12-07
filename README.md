@@ -1,5 +1,7 @@
 # CSharpScript
 
+[中文](README.md) | [English](README.en.md)
+
 基于 .NET 10 的嵌入式 C# 脚本语言。脚本由 Roslyn 在宿主进程内编译并执行，直接复用 C# 类型系统、委托、异常与 GC，不引入独立虚拟机或额外运行时。
 
 ## 特性
@@ -410,3 +412,7 @@ dotnet run -c Release --project tests/CSharpScript.Benchmarks   # 调用开销�
 - 导入脚本建议只包含类型声明；顶层语句仅用于入口脚本，同一次编译中只能有一个脚本使用顶层语句。
 
 详细设计见 [docs/设计文档.md](docs/设计文档.md)。
+
+## 许可证
+
+本项目基于 [MIT 许可证](LICENSE) 开源。
