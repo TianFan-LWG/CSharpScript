@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+    <None Include="icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 	
 <PropertyGroup>
@@ -18,6 +19,7 @@
   <Company>TianFan</Company>
   <Description>CSharpScript</Description>
   <PackageTags>CSharpScript;Script;Roslyn</PackageTags> <!-- 帮助他人搜索 -->
+  <PackageIcon>icon.png</PackageIcon>
 </PropertyGroup>
 
 </Project>
