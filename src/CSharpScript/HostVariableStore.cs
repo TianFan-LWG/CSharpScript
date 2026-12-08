@@ -9,7 +9,15 @@ public static class HostVariableStore
 
     public static void Initialize(string id, IEnumerable<KeyValuePair<string, object?>> variables)
     {
-        var store = Stores.GetOrAdd(id, _ => new ConcurrentDictionary<string, object?>(StringComparer.Ordinal));
+        if (!Stores.TryGetValue(id, out var store))
+        {
+            store = new ConcurrentDictionary<string, object?>(StringComparer.Ordinal);
+            if (!Stores.TryAdd(id, store))
+            {
+                store = Stores[id];
+            }
+        }
+
         foreach (var pair in variables)
         {
             store[pair.Key] = pair.Value;

@@ -38,7 +38,13 @@ internal static class MemberAccessor
         }
 
         var bucket = GetterCache.GetValue(instanceType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
-        return (Func<object?, T>)bucket.GetOrAdd(cacheKey, _ => BuildGetter<T>(member, instanceType, instance));
+        if (bucket.TryGetValue(cacheKey, out var cached))
+        {
+            return (Func<object?, T>)cached;
+        }
+
+        var getter = BuildGetter<T>(member, instanceType, instance);
+        return bucket.TryAdd(cacheKey, getter) ? getter : (Func<object?, T>)bucket[cacheKey];
     }
 
     public static Action<object?, T>? GetSetter<T>(Type instanceType, string cacheKey) =>
@@ -54,7 +60,13 @@ internal static class MemberAccessor
         }
 
         var bucket = SetterCache.GetValue(instanceType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
-        return (Action<object?, T>)bucket.GetOrAdd(cacheKey, _ => BuildSetter<T>(member, instanceType, instance));
+        if (bucket.TryGetValue(cacheKey, out var cached))
+        {
+            return (Action<object?, T>)cached;
+        }
+
+        var setter = BuildSetter<T>(member, instanceType, instance);
+        return bucket.TryAdd(cacheKey, setter) ? setter : (Action<object?, T>)bucket[cacheKey];
     }
 
     public static Func<T>? GetStaticGetter<T>(Type declaringType, string cacheKey) =>
@@ -65,7 +77,13 @@ internal static class MemberAccessor
     public static Func<T> CreateStaticGetter<T>(Type declaringType, string cacheKey, MemberInfo member)
     {
         var bucket = StaticGetterCache.GetValue(declaringType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
-        return (Func<T>)bucket.GetOrAdd(cacheKey, _ => BuildStaticGetter<T>(member));
+        if (bucket.TryGetValue(cacheKey, out var cached))
+        {
+            return (Func<T>)cached;
+        }
+
+        var getter = BuildStaticGetter<T>(member);
+        return bucket.TryAdd(cacheKey, getter) ? getter : (Func<T>)bucket[cacheKey];
     }
 
     public static Action<T>? GetStaticSetter<T>(Type declaringType, string cacheKey) =>
@@ -76,7 +94,13 @@ internal static class MemberAccessor
     public static Action<T> CreateStaticSetter<T>(Type declaringType, string cacheKey, MemberInfo member)
     {
         var bucket = StaticSetterCache.GetValue(declaringType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
-        return (Action<T>)bucket.GetOrAdd(cacheKey, _ => BuildStaticSetter<T>(member));
+        if (bucket.TryGetValue(cacheKey, out var cached))
+        {
+            return (Action<T>)cached;
+        }
+
+        var setter = BuildStaticSetter<T>(member);
+        return bucket.TryAdd(cacheKey, setter) ? setter : (Action<T>)bucket[cacheKey];
     }
 
     private static Func<T> BuildStaticGetter<T>(MemberInfo member)

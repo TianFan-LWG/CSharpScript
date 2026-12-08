@@ -456,12 +456,25 @@ public static class ScriptObjectFuncHelper
 
         var shapeBucket = ShapeCache.GetValue(
             instanceType, static _ => new ConcurrentDictionary<string, object>(StringComparer.Ordinal));
-        var created = (TInterface)shapeBucket.GetOrAdd(cacheKey, _ => Activator.CreateInstance(
-            openDefinition.MakeGenericType([method.DeclaringType!, .. genericArgs]),
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-            null,
-            [method],
-            null)!);
+
+        TInterface created;
+        if (shapeBucket.TryGetValue(cacheKey, out var cached))
+        {
+            return (TInterface)cached;
+        }
+        else
+        {
+            created = (TInterface)Activator.CreateInstance(
+                openDefinition.MakeGenericType([method.DeclaringType!, .. genericArgs]),
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null,
+                [method],
+                null)!;
+            if (!shapeBucket.TryAdd(cacheKey, created))
+            {
+                created = (TInterface)shapeBucket[cacheKey];
+            }
+        }
 
         if (overloadCount == 1)
         {
