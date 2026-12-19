@@ -15,7 +15,7 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<!-- 或你的目标框架 -->
 		<PackageId>TF.CSharpScript</PackageId>
-		<Version>1.1.0</Version>
+		<Version>1.1.1</Version>
 		<Authors>TianFan</Authors>
 		<Company>TianFan</Company>
 		<Description>CSharpScript</Description>
